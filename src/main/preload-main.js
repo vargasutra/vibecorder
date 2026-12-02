@@ -5,6 +5,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('vibecorder', {
   startNewRecording: (options) => ipcRenderer.invoke('ui:new-recording', options),
   startNewSnip: () => ipcRenderer.invoke('ui:new-snip'),
+  setHudState: (state) => ipcRenderer.invoke('ui:set-hud-state', state),
+  minimizeWindow: () => ipcRenderer.invoke('window:minimize'),
+  closeWindow: () => ipcRenderer.invoke('window:close'),
   saveSnipAs: () => ipcRenderer.invoke('snip:save-as'),
   openSnipFolder: () => ipcRenderer.invoke('snip:open-folder'),
   copySnipImage: () => ipcRenderer.invoke('snip:copy-image'),

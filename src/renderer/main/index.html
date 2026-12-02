@@ -1,97 +1,147 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src 'self' file: blob:; img-src 'self' file: blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'">
   <title>Vibecorder</title>
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
-  <main class="shell">
-    <header class="hero">
-      <div>
-        <h1>Vibecorder</h1>
-        <p>Select any desktop region, record video or capture a screenshot, then dictate a prompt for your coding agent.</p>
+<body class="mode-setup">
+  <div class="hud-shell">
+    <header class="titlebar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>Vibecorder</span>
       </div>
-      <div class="hero-actions">
-        <button id="new-recording" class="primary" type="button">New recording</button>
-        <button id="new-snip" class="snip-button" type="button">New snip</button>
+      <div class="titlebar-actions">
+        <button id="setup-button" class="titlebar-btn" type="button" title="Capture setup" aria-label="Capture setup">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg>
+        </button>
+        <button id="window-minimize" class="titlebar-btn" type="button" title="Minimize" aria-label="Minimize">
+          <svg viewBox="0 0 10 2" width="10" height="2" aria-hidden="true"><rect width="10" height="1.5" rx=".75" fill="currentColor"/></svg>
+        </button>
+        <button id="window-close" class="titlebar-btn close" type="button" title="Close" aria-label="Close">
+          <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M1.5 1.5 8.5 8.5M8.5 1.5 1.5 8.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </button>
       </div>
     </header>
 
-    <section class="card">
-      <h2>1. Capture setup</h2>
-      <div class="grid two">
-        <label class="check"><input id="record-mic" type="checkbox"> Microphone during screen recording</label>
-        <label class="check"><input id="record-system" type="checkbox"> System sound during screen recording</label>
-      </div>
-      <div class="form-row">
-        <label for="mic-select">Microphone</label>
-        <select id="mic-select"></select>
-        <button id="enable-mic" type="button">Enable mic access</button>
-        <button id="refresh-mics" type="button">Refresh</button>
-      </div>
-      <div class="form-row compact">
-        <label for="fps-select">Frame rate</label>
-        <select id="fps-select">
-          <option value="15">15 fps</option>
-          <option value="20" selected>20 fps</option>
-          <option value="24">24 fps</option>
-          <option value="30">30 fps</option>
-        </select>
-      </div>
-      <p class="note">After you click <strong>New recording</strong>, drag a rectangle on any monitor. Esc or right-click cancels the selection. The floating controls stay outside the captured rectangle when space allows and are marked as protected from capture.</p>
-      <div id="status" class="status idle">Ready.</div>
-    </section>
+    <main class="hud-body">
+      <section id="setup-panel" class="setup-panel" aria-label="Capture setup">
+        <div class="hero-dual" aria-label="Choose capture type">
+          <button type="button" id="new-recording" class="capture-hero video-hero">
+            <span class="hero-icon" aria-hidden="true">
+              <svg viewBox="0 0 40 40" width="29" height="29" fill="none"><rect x="4" y="4" width="32" height="32" rx="7" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3.5" stroke-linecap="round"></rect><rect x="11" y="15" width="12" height="10" rx="2" fill="currentColor"></rect><path d="M24 18.4 29 15.3v9.4l-5-3.1v-3.2Z" fill="currentColor"></path></svg>
+            </span>
+            <span class="hero-copy"><strong>New recording</strong><small>Video region</small></span>
+          </button>
+          <button type="button" id="new-snip" class="capture-hero snip-hero">
+            <span class="hero-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.4"></circle><circle cx="6" cy="18" r="2.4"></circle><path d="M8.1 7.4 20 19M8.1 16.6 20 5"></path><path d="M14.2 12.2 12.9 13.5"></path></svg>
+            </span>
+            <span class="hero-copy"><strong>New snip</strong><small>PNG screenshot</small></span>
+          </button>
+        </div>
 
-    <section id="result-card" class="card hidden">
-      <h2>2. Preview and save</h2>
-      <video id="preview" controls playsinline></video>
-      <div class="path-row">
-        <span>Saved MP4</span>
-        <code id="video-path">No file yet</code>
-      </div>
-      <div class="button-row">
-        <button id="save-as" type="button">Save as…</button>
-        <button id="open-folder" type="button">Open folder</button>
-        <button id="retry-convert" class="hidden" type="button">Retry MP4 conversion</button>
-      </div>
-      <div id="recording-warnings" class="warnings"></div>
-    </section>
+        <button type="button" id="toggle-capture-settings" class="settings-toggle" aria-expanded="false">
+          <span>Capture settings</span><span class="settings-chevron" aria-hidden="true">▾</span>
+        </button>
+        <p class="helper-hint">Drag a region on any monitor · Esc or right-click cancels</p>
 
-    <section id="snip-card" class="card hidden">
-      <h2>Snip preview and save</h2>
-      <img id="snip-preview" class="snip-preview" alt="Captured screenshot preview">
-      <div class="path-row">
-        <span>Saved PNG</span>
-        <code id="snip-path">No file yet</code>
-      </div>
-      <div class="button-row">
-        <button id="copy-image" class="snip-button" type="button">Copy image</button>
-        <button id="save-snip-as" type="button">Save as…</button>
-        <button id="open-snip-folder" type="button">Open folder</button>
-      </div>
-      <div id="snip-warnings" class="warnings"></div>
-      <p class="note">New snips are copied to the clipboard automatically. Rectangles must currently fit within one physical monitor; cross-monitor screenshot stitching is a later phase.</p>
-    </section>
+        <div class="setup-settings">
+          <div class="toggle-grid">
+            <label class="toggle-card" for="record-mic">
+              <span class="toggle-top"><span class="toggle-title">Microphone</span><input type="checkbox" id="record-mic" class="switch-input"><span class="switch-track"></span></span>
+              <small>Include mic audio in recordings</small>
+            </label>
+            <label class="toggle-card" for="record-system">
+              <span class="toggle-top"><span class="toggle-title">System audio</span><input type="checkbox" id="record-system" class="switch-input"><span class="switch-track"></span></span>
+              <small>Include computer sound when available</small>
+            </label>
+          </div>
 
-    <section id="prompt-card" class="card hidden">
-      <h2>3. Dictate, edit, and copy your prompt</h2>
-      <div class="button-row dictate-row">
-        <button id="dictate" class="primary" type="button">Describe what you want</button>
-        <button id="retry-transcription" class="hidden" type="button">Retry transcription</button>
-        <span id="dictation-status" class="dictation-status">Dictation uses your microphone and does not depend on the screen-recording audio choices.</span>
-      </div>
-      <label class="text-label" for="instructions">Editable instructions</label>
-      <textarea id="instructions" rows="7" placeholder="Stop dictation, wait for transcription, then edit the text here. You can also type directly."></textarea>
-      <label class="text-label" for="prompt-preview">Prompt that will be copied</label>
-      <textarea id="prompt-preview" rows="10" readonly></textarea>
-      <div class="button-row">
-        <button id="copy-prompt" class="primary" type="button" disabled>Copy prompt</button>
-      </div>
-      <p class="note">The copied text references the current capture path and explicitly says that attaching the file is separate. Paste the text into an agent chat, then attach or paste the capture there if the chat supports it.</p>
-    </section>
-  </main>
+          <div class="control-row">
+            <select id="mic-select" class="hud-select" aria-label="Microphone"></select>
+            <button type="button" id="enable-mic" class="icon-btn text-icon" title="Enable microphone access">Enable</button>
+            <button type="button" id="refresh-mics" class="icon-btn" title="Refresh devices" aria-label="Refresh devices">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path><path d="M16 16h5v5"></path></svg>
+            </button>
+          </div>
+
+          <div class="option-row">
+            <label for="fps-select" class="row-label">Frame rate</label>
+            <select id="fps-select" class="hud-select compact-select">
+              <option value="15">15 fps</option>
+              <option value="20" selected>20 fps</option>
+              <option value="24">24 fps</option>
+              <option value="30">30 fps</option>
+            </select>
+          </div>
+
+          <p class="settings-note">Snips are rectangular in this phase and must fit within one physical monitor. Floating video controls stay outside the capture when possible and are protected from capture.</p>
+        </div>
+      </section>
+
+      <section id="review-panel" class="review-panel" aria-label="Capture review and prompt">
+        <div class="review-topline">
+          <button type="button" id="review-new-video" class="mini-action mini-video">+ Video</button>
+          <button type="button" id="review-new-snip" class="mini-action mini-snip">+ Snip</button>
+          <div class="saved-summary"><span id="saved-kind">Saved capture</span><strong id="saved-detail">Ready</strong></div>
+        </div>
+
+        <section id="result-card" class="video-review-content hidden" aria-label="Video review">
+          <video id="preview" controls playsinline></video>
+          <div class="path-row"><span>Saved MP4</span><code id="video-path" title="No file yet">No file yet</code></div>
+          <div class="quick-actions">
+            <button id="save-as" type="button">Save as…</button>
+            <button id="open-folder" type="button">Open folder</button>
+          </div>
+          <button id="retry-convert" class="hidden retry-btn" type="button">Retry MP4 conversion</button>
+          <div id="recording-warnings" class="warnings"></div>
+        </section>
+
+        <section id="snip-card" class="snip-review-content hidden" aria-label="Snip review">
+          <img id="snip-preview" class="snip-preview" alt="Captured screenshot preview">
+          <div class="path-row"><span>Saved PNG</span><code id="snip-path" title="No file yet">No file yet</code></div>
+          <div class="quick-actions">
+            <button id="save-snip-as" type="button">Save as…</button>
+            <button id="open-snip-folder" type="button">Open folder</button>
+          </div>
+          <div class="quick-actions strong-actions snip-copy-action">
+            <button id="copy-image" type="button">Copy image</button>
+          </div>
+          <div id="snip-warnings" class="warnings"></div>
+        </section>
+
+        <section id="prompt-card" class="prompt-card hidden" aria-label="Dictated prompt">
+          <div class="prompt-header">
+            <span class="section-label">Dictate prompt</span>
+            <div class="dictate-actions">
+              <button type="button" id="retry-transcription" class="hidden retry-small">Retry</button>
+              <button type="button" id="dictate" class="dictate-pill"><span class="mic-pulse" aria-hidden="true"></span><span id="dictate-label">Dictate</span></button>
+            </div>
+          </div>
+          <div id="dictation-status" class="dictation-status">Dictation uses your microphone and is separate from recording audio.</div>
+          <textarea id="instructions" class="prompt-textarea" rows="4" placeholder="Click Dictate or type instructions for your coding agent..."></textarea>
+          <details class="prompt-details">
+            <summary>Preview final prompt</summary>
+            <textarea id="prompt-preview" class="final-prompt-preview" rows="4" readonly></textarea>
+          </details>
+        </section>
+
+        <button type="button" id="copy-prompt" class="copy-prompt-btn" disabled>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+          Copy Agent Prompt
+        </button>
+      </section>
+    </main>
+
+    <footer class="hud-footer">
+      <span id="status-dot" class="status-dot idle" aria-hidden="true"></span>
+      <span id="status" class="status idle">Ready.</span>
+      <span id="footer-hint" class="footer-hint">Compact mode</span>
+    </footer>
+  </div>
   <script src="main.js"></script>
 </body>
 </html>

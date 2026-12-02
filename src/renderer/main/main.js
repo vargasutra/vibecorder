@@ -12,6 +12,16 @@
     refreshMics: document.getElementById('refresh-mics'),
     fpsSelect: document.getElementById('fps-select'),
     status: document.getElementById('status'),
+    statusDot: document.getElementById('status-dot'),
+    footerHint: document.getElementById('footer-hint'),
+    setupButton: document.getElementById('setup-button'),
+    settingsToggle: document.getElementById('toggle-capture-settings'),
+    windowMinimize: document.getElementById('window-minimize'),
+    windowClose: document.getElementById('window-close'),
+    reviewNewVideo: document.getElementById('review-new-video'),
+    reviewNewSnip: document.getElementById('review-new-snip'),
+    savedKind: document.getElementById('saved-kind'),
+    savedDetail: document.getElementById('saved-detail'),
     resultCard: document.getElementById('result-card'),
     preview: document.getElementById('preview'),
     videoPath: document.getElementById('video-path'),
@@ -28,6 +38,7 @@
     snipWarnings: document.getElementById('snip-warnings'),
     promptCard: document.getElementById('prompt-card'),
     dictate: document.getElementById('dictate'),
+    dictateLabel: document.getElementById('dictate-label'),
     retryTranscription: document.getElementById('retry-transcription'),
     dictationStatus: document.getElementById('dictation-status'),
     instructions: document.getElementById('instructions'),
@@ -38,6 +49,8 @@
   let currentRecording = null;
   let currentSnip = null;
   let currentEvidenceType = null;
+  let currentView = 'setup';
+  let settingsOpen = false;
   let microphoneDevices = [];
   let dictation = null;
   let lastFailedDictationPath = null;
@@ -48,9 +61,61 @@
     return error.message || String(error);
   }
 
+  function loadSettingsOpenPreference() {
+    try {
+      settingsOpen = window.localStorage.getItem('vibecorder.settingsOpen') === 'true';
+    } catch (_error) {
+      settingsOpen = false;
+    }
+  }
+
+  function saveSettingsOpenPreference() {
+    try {
+      window.localStorage.setItem('vibecorder.settingsOpen', String(settingsOpen));
+      return true;
+    } catch (_error) {
+      return false;
+    }
+  }
+
+  function hasReviewEvidence() {
+    return Boolean((currentEvidenceType === 'video' && currentRecording) || (currentEvidenceType === 'snip' && currentSnip));
+  }
+
+  function syncHudState() {
+    const effectiveSettingsOpen = currentView === 'setup' && settingsOpen;
+    document.body.classList.remove('mode-setup', 'mode-video', 'mode-snip');
+    document.body.classList.add(`mode-${currentView}`);
+    document.body.classList.toggle('settings-open', effectiveSettingsOpen);
+    elements.settingsToggle.setAttribute('aria-expanded', String(effectiveSettingsOpen));
+    const setupTitle = currentView === 'setup' && hasReviewEvidence() ? 'Return to capture review' : 'Capture setup';
+    elements.setupButton.title = setupTitle;
+    elements.setupButton.setAttribute('aria-label', setupTitle);
+    elements.footerHint.textContent = currentView === 'setup' ? 'Compact mode' : currentView === 'video' ? 'Video review' : 'Snip review';
+    api.setHudState({ view: currentView, settingsOpen: effectiveSettingsOpen }).catch(() => {});
+  }
+
+  function setView(view) {
+    if (!['setup', 'video', 'snip'].includes(view)) return;
+    currentView = view;
+    syncHudState();
+  }
+
+  function toggleCaptureSettings() {
+    if (currentView !== 'setup') {
+      currentView = 'setup';
+      settingsOpen = true;
+    } else {
+      settingsOpen = !settingsOpen;
+    }
+    saveSettingsOpenPreference();
+    syncHudState();
+  }
+
   function setStatus(message, type = 'idle') {
     elements.status.textContent = message;
     elements.status.className = `status ${type}`;
+    elements.statusDot.className = `status-dot ${type}`;
   }
 
   function setDictationStatus(message, isError = false) {
@@ -125,13 +190,19 @@
     };
   }
 
+  function setCaptureButtonsDisabled(disabled) {
+    for (const button of [elements.newRecording, elements.newSnip, elements.reviewNewVideo, elements.reviewNewSnip]) {
+      button.disabled = disabled;
+    }
+  }
+
   async function startNewRecording() {
     if (elements.recordMic.checked && !microphoneDevices.length) {
       setStatus('No microphone is available. Uncheck microphone recording or connect a microphone first.', 'error');
       return;
     }
 
-    elements.newRecording.disabled = true;
+    setCaptureButtonsDisabled(true);
     setStatus('Drag a rectangle over the desktop area to record. Esc or right-click cancels.', 'busy');
     try {
       const result = await api.startNewRecording(recordingOptions());
@@ -143,12 +214,12 @@
     } catch (error) {
       setStatus(`Could not start recording: ${errorText(error)}`, 'error');
     } finally {
-      elements.newRecording.disabled = false;
+      setCaptureButtonsDisabled(false);
     }
   }
 
   async function startNewSnip() {
-    elements.newSnip.disabled = true;
+    setCaptureButtonsDisabled(true);
     setStatus('Drag a rectangle over the desktop area to snip. Esc or right-click cancels.', 'busy');
     try {
       const result = await api.startNewSnip();
@@ -165,7 +236,7 @@
     } catch (error) {
       setStatus(`Could not capture snip: ${errorText(error)}`, 'error');
     } finally {
-      elements.newSnip.disabled = false;
+      setCaptureButtonsDisabled(false);
     }
   }
 
@@ -191,15 +262,20 @@
     currentEvidenceType = 'video';
     elements.resultCard.classList.remove('hidden');
     elements.promptCard.classList.remove('hidden');
+    elements.savedKind.textContent = 'Saved MP4';
+    elements.savedDetail.textContent = payload.durationMs ? formatDuration(payload.durationMs) : 'Ready';
+    setView('video');
 
     if (payload.fileUrl && payload.videoPath) {
       elements.preview.src = payload.fileUrl;
       elements.videoPath.textContent = payload.videoPath;
+      elements.videoPath.title = payload.videoPath;
       elements.saveAs.disabled = false;
       elements.openFolder.disabled = false;
     } else {
       elements.preview.removeAttribute('src');
       elements.videoPath.textContent = payload.capturePath ? `MP4 unavailable; capture preserved at ${payload.capturePath}` : 'No MP4 file yet';
+      elements.videoPath.title = elements.videoPath.textContent;
       elements.saveAs.disabled = true;
     }
 
@@ -215,17 +291,22 @@
     currentEvidenceType = 'snip';
     elements.snipCard.classList.remove('hidden');
     elements.promptCard.classList.remove('hidden');
+    elements.savedKind.textContent = 'Saved PNG';
+    elements.savedDetail.textContent = payload.width && payload.height ? `${payload.width} × ${payload.height}` : 'Ready';
+    setView('snip');
 
     if (payload.fileUrl && payload.imagePath) {
       elements.snipPreview.src = payload.fileUrl;
       elements.snipPreview.alt = `Captured screenshot preview, ${payload.width} by ${payload.height} pixels`;
       elements.snipPath.textContent = payload.imagePath;
+      elements.snipPath.title = payload.imagePath;
       elements.copyImage.disabled = false;
       elements.saveSnipAs.disabled = false;
       elements.openSnipFolder.disabled = false;
     } else {
       elements.snipPreview.removeAttribute('src');
       elements.snipPath.textContent = 'No PNG file yet';
+      elements.snipPath.title = 'No PNG file yet';
       elements.copyImage.disabled = true;
       elements.saveSnipAs.disabled = true;
       elements.openSnipFolder.disabled = true;
@@ -466,8 +547,9 @@
         sampleRate: audioContext.sampleRate,
         startedAt: performance.now(),
       };
-      elements.dictate.textContent = 'Stop dictation';
-      setDictationStatus('Listening… click Stop dictation when finished.');
+      elements.dictateLabel.textContent = 'Stop';
+      elements.dictate.classList.add('recording');
+      setDictationStatus('Listening… click Stop when finished.');
     } catch (error) {
       setDictationStatus(`Could not start dictation: ${errorText(error)}. Your existing text was not changed.`, true);
     }
@@ -478,7 +560,8 @@
     const activeDictation = dictation;
     dictation = null;
     elements.dictate.disabled = true;
-    elements.dictate.textContent = 'Describe what you want';
+    elements.dictateLabel.textContent = 'Dictate';
+    elements.dictate.classList.remove('recording');
     setDictationStatus('Processing dictation audio…');
 
     try {
@@ -559,6 +642,19 @@
 
   elements.newRecording.addEventListener('click', startNewRecording);
   elements.newSnip.addEventListener('click', startNewSnip);
+  elements.reviewNewVideo.addEventListener('click', startNewRecording);
+  elements.reviewNewSnip.addEventListener('click', startNewSnip);
+  elements.setupButton.addEventListener('click', () => {
+    if (currentView === 'setup') {
+      if (hasReviewEvidence()) setView(currentEvidenceType);
+      else toggleCaptureSettings();
+    } else {
+      setView('setup');
+    }
+  });
+  elements.settingsToggle.addEventListener('click', toggleCaptureSettings);
+  elements.windowMinimize.addEventListener('click', () => api.minimizeWindow());
+  elements.windowClose.addEventListener('click', () => api.closeWindow());
   elements.enableMic.addEventListener('click', enableMicrophoneAccess);
   elements.refreshMics.addEventListener('click', refreshMicrophones);
   elements.saveAs.addEventListener('click', saveVideoAs);
@@ -577,6 +673,8 @@
   navigator.mediaDevices && navigator.mediaDevices.addEventListener && navigator.mediaDevices.addEventListener('devicechange', refreshMicrophones);
   api.onEvent(handleApplicationEvent);
 
+  loadSettingsOpenPreference();
+  syncHudState();
   refreshMicrophones();
   updatePromptPreview();
 })();

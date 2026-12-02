@@ -4,7 +4,10 @@ This document describes the features currently implemented in Vibecorder.
 
 ## Core workflow
 
-- Guided three-step interface: configure capture, preview/save the result, then dictate and copy an agent prompt.
+- Compact adaptive HUD: small capture strip when idle, expandable capture settings, and dedicated video/snip review states.
+- Frameless custom title bar with drag, minimize, close, and capture-setup/review navigation.
+- Window size is state-dependent and controlled by the main process: compact setup, expanded settings, video review, and snip review.
+- Capture-settings expansion preference is remembered locally.
 - Snipping Tool-style desktop region selection with a draggable rectangle.
 - Recording preview inside the application after video capture finalizes.
 - Screenshot preview inside the application after snip capture.
@@ -104,12 +107,12 @@ This document describes the features currently implemented in Vibecorder.
 
 ## Windows packaging and verification
 
-- Windows NSIS installer output: `Vibecorder-Setup-0.2.0-x64.exe`.
-- Windows portable output: `Vibecorder-Portable-0.2.0-x64.exe`.
+- Windows NSIS installer output: `Vibecorder-Setup-0.3.0-x64.exe`.
+- Windows portable output: `Vibecorder-Portable-0.3.0-x64.exe`.
 - Installer and portable artifacts use distinct filenames.
 - Bundled `ffmpeg` is unpacked from the ASAR archive so the main process can execute it.
 - Smoke tests cover JavaScript syntax, required renderer files, geometry helpers, WAV decoding/resampling, bundled ffmpeg, ONNX Runtime presence, prompt disclaimers, snip UI/IPC wiring, and packaging regression settings.
-- A dependency-free Chrome DevTools Protocol validation script can drive a real snip capture, verify the PNG file and preview, and check automatic image copy, manual image copy, and prompt copy against the Windows clipboard.
+- Dependency-free Chrome DevTools Protocol validation scripts can drive real snip and video captures. The snip harness verifies the PNG file, preview, adaptive window sizes, automatic image copy, manual image copy, and prompt copy against the Windows clipboard. The video harness verifies MP4 creation, review-mode sizing, preview readiness, and prompt copy.
 - Windows packaging currently skips electron-builder's ASAR-integrity resource embedding because that step produced a packaged executable whose renderer crashed during validation.
 
 ## Current boundaries

@@ -15,6 +15,13 @@ app.commandLine.appendSwitch('disable-renderer-backgrounding');
 
 const CONTROL_WIDTH = 318;
 const CONTROL_HEIGHT = 58;
+const HUD_WIDTH = 380;
+const HUD_SIZES = {
+  setup: { width: HUD_WIDTH, height: 240 },
+  setupExpanded: { width: HUD_WIDTH, height: 440 },
+  video: { width: HUD_WIDTH, height: 512 },
+  snip: { width: HUD_WIDTH, height: 560 },
+};
 const MIN_SELECTION_SIZE = 8;
 const SNIP_CAPTURE_SETTLE_MS = 180;
 const CLIPBOARD_WRITE_TIMEOUT_MS = 3000;
@@ -30,6 +37,7 @@ let activeSnip = null;
 let stoppingSession = false;
 let adjustingControlPosition = false;
 let recorderRequestSequence = 0;
+let currentHudSizeKey = 'setup';
 const recorderRequests = new Map();
 const captureRequests = [];
 
@@ -85,12 +93,15 @@ function serializeError(error) {
 
 function createMainWindow() {
   mainWindow = new BrowserWindow({
-    width: 940,
-    height: 830,
-    minWidth: 790,
-    minHeight: 680,
+    width: HUD_SIZES.setup.width,
+    height: HUD_SIZES.setup.height,
+    useContentSize: true,
+    resizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    frame: false,
     show: false,
-    backgroundColor: '#0b0f16',
+    backgroundColor: '#080a10',
     title: 'Vibecorder',
     webPreferences: {
       preload: path.join(__dirname, 'preload-main.js'),
@@ -104,7 +115,31 @@ function createMainWindow() {
   mainWindow.once('ready-to-show', () => mainWindow.show());
   mainWindow.on('closed', () => {
     mainWindow = null;
+    closeControlWindow();
+    closeOverlayWindow();
+    activeSelection = null;
+    if (recorderWindow && !recorderWindow.isDestroyed()) recorderWindow.close();
   });
+}
+
+function resizeMainWindowForHudState(rawState) {
+  if (!mainWindow || mainWindow.isDestroyed()) return false;
+  const view = rawState && typeof rawState.view === 'string' ? rawState.view : 'setup';
+  if (!['setup', 'video', 'snip'].includes(view)) return false;
+  const settingsOpen = Boolean(rawState && rawState.settingsOpen);
+  const key = view === 'setup' && settingsOpen ? 'setupExpanded' : view;
+  const size = HUD_SIZES[key];
+  if (!size) return false;
+
+  if (currentHudSizeKey !== key) {
+    currentHudSizeKey = key;
+    mainWindow.setContentSize(size.width, size.height);
+  }
+  return true;
+}
+
+function isMainWindowSender(event) {
+  return Boolean(mainWindow && !mainWindow.isDestroyed() && event.sender.id === mainWindow.webContents.id);
 }
 
 async function ensureRecorderWindow() {
@@ -807,6 +842,19 @@ function configureCapturePipeline() {
 }
 
 function registerIpcHandlers() {
+  ipcMain.handle('ui:set-hud-state', (event, payload) => {
+    if (!isMainWindowSender(event)) return false;
+    return resizeMainWindowForHudState(payload || {});
+  });
+
+  ipcMain.handle('window:minimize', (event) => {
+    if (isMainWindowSender(event)) mainWindow.minimize();
+  });
+
+  ipcMain.handle('window:close', (event) => {
+    if (isMainWindowSender(event)) mainWindow.close();
+  });
+
   ipcMain.handle('selection:get-config', (event) => {
     if (!activeSelection) return null;
     const displayId = activeSelection.windowRoles.get(event.sender.id);

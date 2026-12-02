@@ -26,7 +26,10 @@ function checkSyntax(relativePath) {
   'src/renderer/control/control.js',
   'src/renderer/overlay/overlay.js',
   'src/renderer/recorder/recorder.js',
+  'scripts/cdp-test-utils.js',
   'scripts/cdp-snip-smoke.js',
+  'scripts/cdp-video-smoke.js',
+  'scripts/start-electron.js',
 ].forEach(checkSyntax);
 
 for (const file of [
@@ -105,10 +108,15 @@ assert.ok(mainRenderer.includes('does not upload, transfer, or attach the video 
 assert.ok(mainRenderer.includes('does not upload, transfer, or attach the screenshot by itself'), 'screenshot copy-prompt disclaimer is missing');
 assert.ok(mainRenderer.includes('startNewSnip'), 'renderer snip startup flow is missing');
 assert.ok(mainRenderer.includes('copySnipImage'), 'renderer snip clipboard flow is missing');
+assert.ok(mainRenderer.includes('setHudState'), 'renderer does not synchronize adaptive HUD sizing with the main process');
+assert.ok(mainRenderer.includes('vibecorder.settingsOpen'), 'capture settings expansion preference is missing');
 
 const mainHtml = fs.readFileSync(path.join(root, 'src/renderer/main/index.html'), 'utf8');
 assert.ok(mainHtml.includes('id="new-snip"'), 'main UI is missing the New snip button');
 assert.ok(mainHtml.includes('id="snip-preview"'), 'main UI is missing the snip preview');
+assert.ok(mainHtml.includes('id="toggle-capture-settings"'), 'main UI is missing expandable capture settings');
+assert.ok(mainHtml.includes('id="review-new-video"') && mainHtml.includes('id="review-new-snip"'), 'review mode must keep video and snip capture actions available');
+assert.ok(mainHtml.includes('id="window-minimize"') && mainHtml.includes('id="window-close"'), 'frameless HUD window controls are missing');
 assert.ok(mainHtml.includes("img-src 'self' file: blob: data:"), 'main UI CSP must allow local snip image previews');
 const mainIds = [...mainHtml.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
 assert.strictEqual(new Set(mainIds).size, mainIds.length, 'main UI contains duplicate element IDs');
@@ -120,6 +128,11 @@ assert.ok(mainProcess.includes('Snips that span multiple displays are not suppor
 assert.ok(mainProcess.includes('writeImageToClipboard'), 'main process image clipboard compatibility helper is missing');
 assert.ok(mainProcess.includes('ClipboardItem'), 'main process must support the Electron 45 ClipboardItem image API');
 assert.ok(mainProcess.includes("selectRegionOnScreen('snip')"), 'snip capture must use a snip-specific selection mode');
+assert.ok(mainProcess.includes('HUD_SIZES'), 'main process is missing adaptive HUD size definitions');
+assert.ok(mainProcess.includes("ipcMain.handle('ui:set-hud-state'"), 'main process adaptive HUD resize IPC is missing');
+assert.ok(mainProcess.includes('frame: false'), 'compact HUD must use the custom frameless window shell');
+assert.ok(mainProcess.includes('resizable: false'), 'compact HUD must remain fixed-width instead of inheriting the old large resizable window');
+assert.ok(mainProcess.includes('closeOverlayWindow();') && mainProcess.includes('recorderWindow.close()'), 'closing the HUD must also close hidden recorder/overlay windows so the app can exit');
 
 const overlayRenderer = fs.readFileSync(path.join(root, 'src/renderer/overlay/overlay.js'), 'utf8');
 assert.ok(overlayRenderer.includes("config.mode === 'snip'"), 'selection overlay must distinguish snip and recording instructions');
@@ -127,6 +140,8 @@ assert.ok(overlayRenderer.includes("config.mode === 'snip'"), 'selection overlay
 const preloadMain = fs.readFileSync(path.join(root, 'src/main/preload-main.js'), 'utf8');
 assert.ok(preloadMain.includes('startNewSnip'), 'main preload does not expose snip capture');
 assert.ok(preloadMain.includes('copySnipImage'), 'main preload does not expose snip image copying');
+assert.ok(preloadMain.includes('setHudState'), 'main preload does not expose adaptive HUD sizing');
+assert.ok(preloadMain.includes('minimizeWindow') && preloadMain.includes('closeWindow'), 'main preload does not expose frameless window controls');
 
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 assert.strictEqual(packageJson.build.disableAsarIntegrity, true, 'Windows packaging must skip the ASAR integrity resource update that breaks the packaged renderer');

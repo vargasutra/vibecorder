@@ -1,0 +1,166 @@
+'use strict';
+
+const fs = require('fs');
+const {
+  WebSocketConnection,
+  closeAllConnections,
+  delay,
+  evaluate,
+  listPageTargets,
+  runPowerShell,
+  waitFor,
+} = require('./cdp-test-utils');
+
+async function main() {
+  const initialTargets = await listPageTargets();
+  const mainTarget = initialTargets.find((target) => target.url.includes('/renderer/main/index.html'));
+  if (!mainTarget) throw new Error('Could not find the Vibecorder main window target.');
+
+  const mainConnection = new WebSocketConnection(mainTarget.webSocketDebuggerUrl);
+  await mainConnection.connect();
+  let controlConnection = null;
+  let overlayConnection = null;
+
+  try {
+    await mainConnection.send('Page.enable').catch(() => {});
+    await evaluate(mainConnection, `window.localStorage.removeItem('vibecorder.settingsOpen'); true`);
+    await mainConnection.send('Page.reload', { ignoreCache: true }).catch(() => {});
+    await waitFor('main window readiness', async () => evaluate(
+      mainConnection,
+      `document.readyState === 'complete' && !!document.getElementById('new-recording')`,
+    ));
+
+    await evaluate(mainConnection, `document.getElementById('new-recording').click(); true`);
+
+    const overlayChoice = await waitFor('selection overlay windows', async () => {
+      const targets = await listPageTargets();
+      const overlayTargets = targets.filter((target) => target.url.includes('/renderer/overlay/index.html'));
+      if (!overlayTargets.length) return null;
+      const choices = [];
+      for (const target of overlayTargets) {
+        const connection = new WebSocketConnection(target.webSocketDebuggerUrl);
+        try {
+          await connection.connect();
+          const config = await evaluate(connection, 'window.vibecorderSelection && window.vibecorderSelection.getConfig()', 3000);
+          if (config) choices.push({ target, connection, config });
+          else connection.close();
+        } catch (_error) {
+          connection.close();
+        }
+      }
+      if (!choices.length) return null;
+      const preference = String(process.env.VIBECORDER_VIDEO_DISPLAY || 'primary').toLowerCase();
+      if (preference === 'negative') {
+        return choices.find((choice) => choice.config.display && choice.config.display.bounds.x < 0) || choices[0];
+      }
+      if (preference === 'nonprimary') {
+        return choices.find((choice) => choice.config.display && !choice.config.display.primary) || choices[0];
+      }
+      return choices.find((choice) => choice.config.display && choice.config.display.primary) || choices[0];
+    }, 8000, 150);
+
+    overlayConnection = overlayChoice.connection;
+    if (overlayChoice.config.mode !== 'recording') {
+      throw new Error(`Selection overlay used mode ${overlayChoice.config.mode || '(missing)'} instead of recording mode.`);
+    }
+
+    const width = Math.min(260, Math.max(80, overlayChoice.config.display.bounds.width - 160));
+    const height = Math.min(170, Math.max(80, overlayChoice.config.display.bounds.height - 160));
+    const startX = 80;
+    const startY = 80;
+    const endX = startX + width;
+    const endY = startY + height;
+
+    await overlayConnection.send('Page.enable').catch(() => {});
+    await overlayConnection.send('Page.bringToFront').catch(() => {});
+    await delay(150);
+    await overlayConnection.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved', x: startX, y: startY, button: 'none', buttons: 0, clickCount: 0,
+    });
+    await overlayConnection.send('Input.dispatchMouseEvent', {
+      type: 'mousePressed', x: startX, y: startY, button: 'left', buttons: 1, clickCount: 1,
+    });
+    await delay(80);
+    await overlayConnection.send('Input.dispatchMouseEvent', {
+      type: 'mouseMoved', x: endX, y: endY, button: 'left', buttons: 1, clickCount: 0,
+    });
+    await delay(80);
+    await overlayConnection.send('Input.dispatchMouseEvent', {
+      type: 'mouseReleased', x: endX, y: endY, button: 'left', buttons: 0, clickCount: 1,
+    });
+
+    const controlTarget = await waitFor('recording control window', async () => {
+      const targets = await listPageTargets();
+      return targets.find((target) => target.url.includes('/renderer/control/index.html')) || null;
+    }, 10000, 150);
+    controlConnection = new WebSocketConnection(controlTarget.webSocketDebuggerUrl);
+    await controlConnection.connect();
+
+    await waitFor('control window readiness', async () => evaluate(
+      controlConnection,
+      `document.readyState === 'complete' && !!document.getElementById('stop')`,
+    ));
+    await delay(1700);
+    await evaluate(controlConnection, `document.getElementById('stop').click(); true`);
+
+    const domState = await waitFor('video review UI', async () => {
+      const state = await evaluate(mainConnection, `({
+        status: document.getElementById('status').textContent,
+        modeVideo: document.body.classList.contains('mode-video'),
+        hidden: document.getElementById('result-card').classList.contains('hidden'),
+        path: document.getElementById('video-path').textContent,
+        src: document.getElementById('preview').src,
+        readyState: document.getElementById('preview').readyState,
+        saveDisabled: document.getElementById('save-as').disabled,
+        folderDisabled: document.getElementById('open-folder').disabled,
+        copyPromptDisabled: document.getElementById('copy-prompt').disabled,
+        prompt: document.getElementById('prompt-preview').value,
+        innerWidth: window.innerWidth,
+        innerHeight: window.innerHeight,
+      })`);
+      return !state.hidden && state.path.endsWith('.mp4') && state.src && state.modeVideo ? state : null;
+    }, 20000, 250);
+
+    if (!fs.existsSync(domState.path)) throw new Error(`Video file does not exist: ${domState.path}`);
+    const videoBytes = fs.statSync(domState.path).size;
+    if (videoBytes <= 0) throw new Error(`Video file is empty: ${domState.path}`);
+    if (!domState.prompt.includes('Windows desktop region') || !domState.prompt.includes(domState.path)) {
+      throw new Error('The copied prompt text does not correctly reference the video.');
+    }
+    if (domState.saveDisabled || domState.folderDisabled || domState.copyPromptDisabled) {
+      throw new Error('One or more video review actions remained disabled.');
+    }
+    if (domState.innerWidth !== 380 || domState.innerHeight !== 512) {
+      throw new Error(`Video review window size was ${domState.innerWidth}x${domState.innerHeight}, expected 380x512.`);
+    }
+
+    await evaluate(mainConnection, `document.getElementById('copy-prompt').click(); true`);
+    await waitFor('Copy prompt button', () => {
+      const text = runPowerShell('Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Clipboard]::GetText()');
+      return text.includes('Windows desktop region') && text.includes(domState.path);
+    }, 5000, 150);
+
+    console.log(JSON.stringify({
+      ok: true,
+      path: domState.path,
+      videoBytes,
+      readyState: domState.readyState,
+      windowSize: { width: domState.innerWidth, height: domState.innerHeight },
+      copyPrompt: true,
+      display: {
+        id: overlayChoice.config.display.id,
+        bounds: overlayChoice.config.display.bounds,
+        primary: Boolean(overlayChoice.config.display.primary),
+      },
+      status: domState.status,
+      promptStartsWith: domState.prompt.split('\n')[0],
+    }, null, 2));
+  } finally {
+    closeAllConnections();
+  }
+}
+
+main().catch((error) => {
+  console.error(error.stack || error.message || error);
+  process.exitCode = 1;
+});
