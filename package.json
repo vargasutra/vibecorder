@@ -35,14 +35,17 @@
       "target": [
         "nsis",
         "portable"
-      ],
-      "artifactName": "Vibecorder-${version}-${arch}.${ext}"
+      ]
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
+      "createStartMenuShortcut": true,
+      "artifactName": "Vibecorder-Setup-${version}-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Vibecorder-Portable-${version}-${arch}.${ext}"
     }
   }
 }
