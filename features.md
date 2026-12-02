@@ -7,6 +7,8 @@ This document describes the features currently implemented in Vibecorder.
 - Compact adaptive HUD: small capture strip when idle, expandable capture settings, and dedicated video/snip review states.
 - Frameless custom title bar with drag, minimize, close, and capture-setup/review navigation.
 - Window size is state-dependent and controlled by the main process: compact setup, expanded settings, video review, and snip review.
+- Invisible Windows sizing borders are disabled so the compact HUD's real screen footprint matches its intended size.
+- Adaptive resizing keeps the HUD inside the visible monitor work area.
 - Capture-settings expansion preference is remembered locally.
 - Snipping Tool-style desktop region selection with a draggable rectangle.
 - Recording preview inside the application after video capture finalizes.

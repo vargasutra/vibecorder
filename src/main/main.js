@@ -100,6 +100,8 @@ function createMainWindow() {
     maximizable: false,
     fullscreenable: false,
     frame: false,
+    thickFrame: false,
+    autoHideMenuBar: true,
     show: false,
     backgroundColor: '#080a10',
     title: 'Vibecorder',
@@ -111,6 +113,7 @@ function createMainWindow() {
     },
   });
 
+  mainWindow.setMenu(null);
   mainWindow.loadFile(path.join(__dirname, '../renderer/main/index.html'));
   mainWindow.once('ready-to-show', () => mainWindow.show());
   mainWindow.on('closed', () => {
@@ -120,6 +123,22 @@ function createMainWindow() {
     activeSelection = null;
     if (recorderWindow && !recorderWindow.isDestroyed()) recorderWindow.close();
   });
+}
+
+function keepMainWindowWithinWorkArea() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const bounds = mainWindow.getBounds();
+  const display = screen.getDisplayMatching(bounds);
+  const workArea = display.workArea;
+  let x = bounds.x;
+  let y = bounds.y;
+  if (bounds.width <= workArea.width) {
+    x = clamp(x, workArea.x, workArea.x + workArea.width - bounds.width);
+  }
+  if (bounds.height <= workArea.height) {
+    y = clamp(y, workArea.y, workArea.y + workArea.height - bounds.height);
+  }
+  if (x !== bounds.x || y !== bounds.y) mainWindow.setPosition(x, y);
 }
 
 function resizeMainWindowForHudState(rawState) {
@@ -134,6 +153,7 @@ function resizeMainWindowForHudState(rawState) {
   if (currentHudSizeKey !== key) {
     currentHudSizeKey = key;
     mainWindow.setContentSize(size.width, size.height);
+    keepMainWindowWithinWorkArea();
   }
   return true;
 }

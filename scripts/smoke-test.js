@@ -132,6 +132,9 @@ assert.ok(mainProcess.includes('HUD_SIZES'), 'main process is missing adaptive H
 assert.ok(mainProcess.includes("ipcMain.handle('ui:set-hud-state'"), 'main process adaptive HUD resize IPC is missing');
 assert.ok(mainProcess.includes('frame: false'), 'compact HUD must use the custom frameless window shell');
 assert.ok(mainProcess.includes('resizable: false'), 'compact HUD must remain fixed-width instead of inheriting the old large resizable window');
+assert.ok(mainProcess.includes('thickFrame: false'), 'compact HUD must avoid invisible Windows sizing borders that enlarge its real screen footprint');
+assert.ok(mainProcess.includes('setMenu(null)'), 'compact HUD must remove the default application menu');
+assert.ok(mainProcess.includes('keepMainWindowWithinWorkArea'), 'adaptive resizing must keep the HUD inside the visible work area');
 assert.ok(mainProcess.includes('closeOverlayWindow();') && mainProcess.includes('recorderWindow.close()'), 'closing the HUD must also close hidden recorder/overlay windows so the app can exit');
 
 const overlayRenderer = fs.readFileSync(path.join(root, 'src/renderer/overlay/overlay.js'), 'utf8');

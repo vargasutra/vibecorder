@@ -4,6 +4,12 @@ Refactor the Vibecorder Electron application into a compact adaptive visual-evid
 
 Use `index.html`, `style.css`, and `mockup.js` in this directory only as visual/state concepts, not as production logic.
 
+## Implementation status
+
+- Completed in v0.2.0: rectangular snip capture, PNG save/preview, automatic/manual image clipboard copy, and snip-aware prompt generation.
+- Completed in v0.3.0: adaptive compact setup, expanded capture settings, video review, snip review, frameless window controls, validated window resizing, and reusable video/snip CDP validation harnesses. The expanded settings height is currently tuned to 440 px because snip-mode, delay, and output-format controls are not implemented yet.
+- Next implementation phase: repeat last capture and global hotkeys, followed by recovery integration.
+
 ## Product intent
 
 Vibecorder is a compact evidence capture tool for AI coding handoff:
@@ -185,8 +191,8 @@ Do not regress existing packaging fixes:
 
 ## Suggested implementation order
 
-1. Rectangular snip capture, save, real preview, copy image
-2. Adaptive setup/video/snip layout states
+1. ~~Rectangular snip capture, save, real preview, copy image~~
+2. ~~Adaptive setup/video/snip layout states~~
 3. Repeat last capture and global hotkeys
 4. Recovery integration for screenshots and videos
 5. Large annotation editor, zoom/pan, and annotation tools
