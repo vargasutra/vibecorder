@@ -82,4 +82,8 @@ assert.ok(fs.existsSync(path.join(root, 'node_modules/onnxruntime-node')), 'onnx
 const mainRenderer = fs.readFileSync(path.join(root, 'src/renderer/main/main.js'), 'utf8');
 assert.ok(mainRenderer.includes('does not upload, transfer, or attach the video by itself'), 'copy-prompt disclaimer is missing');
 
+const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+assert.strictEqual(packageJson.build.disableAsarIntegrity, true, 'Windows packaging must skip the ASAR integrity resource update that breaks the packaged renderer');
+assert.notStrictEqual(packageJson.build.nsis.artifactName, packageJson.build.portable.artifactName, 'NSIS and portable artifacts must use distinct filenames');
+
 console.log('Smoke tests passed.');
