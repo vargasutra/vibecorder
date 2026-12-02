@@ -11,6 +11,7 @@ const net = require('net');
 const { spawnSync } = require('child_process');
 
 const PORT = Number(process.env.VIBECORDER_CDP_PORT || 9222);
+const openConnections = new Set();
 
 function fetchJson(pathname) {
   return new Promise((resolve, reject) => {
@@ -49,6 +50,7 @@ class WebSocketConnection {
     this.fragmentOpcode = 0;
     this.fragments = [];
     this.closed = false;
+    openConnections.add(this);
   }
 
   connect() {
@@ -222,6 +224,7 @@ class WebSocketConnection {
 
   close() {
     this.closed = true;
+    openConnections.delete(this);
     if (this.socket && !this.socket.destroyed) this.socket.destroy();
   }
 }
@@ -328,6 +331,15 @@ async function main() {
       return choices.find((choice) => choice.config.display && choice.config.display.primary) || choices[0];
     }, 8000, 150);
 
+    if (overlayChoice.config.mode !== 'snip') {
+      overlayChoice.connection.close();
+      throw new Error(`Selection overlay used mode ${overlayChoice.config.mode || '(missing)'} instead of snip mode.`);
+    }
+    const selectionHint = await waitFor('snip selection hint', async () => {
+      const text = await evaluate(overlayChoice.connection, `document.getElementById('hint').textContent`);
+      return text.includes('snip') ? text : null;
+    }, 3000, 100);
+
     const width = Math.min(240, Math.max(40, overlayChoice.config.display.bounds.width - 160));
     const height = Math.min(140, Math.max(40, overlayChoice.config.display.bounds.height - 160));
     const startX = 80;
@@ -414,6 +426,8 @@ async function main() {
       automaticClipboardImage: true,
       manualCopyImage: true,
       copyPrompt: true,
+      selectionMode: overlayChoice.config.mode,
+      selectionHint,
       display: {
         id: overlayChoice.config.display.id,
         bounds: overlayChoice.config.display.bounds,
@@ -423,7 +437,7 @@ async function main() {
       promptStartsWith: domState.prompt.split('\n')[0],
     }, null, 2));
   } finally {
-    mainConnection.close();
+    for (const connection of [...openConnections]) connection.close();
   }
 }
 

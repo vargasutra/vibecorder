@@ -121,6 +121,9 @@
       window.vibecorderSelection.cancel();
       return;
     }
+    const action = config.mode === 'snip' ? 'snip' : 'record';
+    document.title = config.mode === 'snip' ? 'Select snip area' : 'Select recording area';
+    hint.textContent = `Drag a rectangle over the area to ${action} · Esc or right-click to cancel`;
     if (config.display.id !== config.displays[0].id) hint.style.display = 'none';
   });
 })();

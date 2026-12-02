@@ -294,7 +294,7 @@ function closeOverlayWindow() {
   overlayWindow = null;
 }
 
-async function selectRegionOnScreen() {
+async function selectRegionOnScreen(mode = 'recording') {
   if (activeSelection) throw new Error('Finish or cancel the current screen selection first.');
   const displays = getDisplays();
   if (!displays.length) throw new Error('No displays were detected.');
@@ -318,7 +318,7 @@ async function selectRegionOnScreen() {
     };
 
     activeSelection = {
-      config: { displays, origin: { x: bounds.x, y: bounds.y }, virtualBounds: bounds },
+      config: { mode, displays, origin: { x: bounds.x, y: bounds.y }, virtualBounds: bounds },
       finish,
       windows: new Map(),
       windowRoles: new Map(),
@@ -851,7 +851,7 @@ function registerIpcHandlers() {
 
     let region = null;
     try {
-      region = await selectRegionOnScreen();
+      region = await selectRegionOnScreen('recording');
     } catch (error) {
       showMainWindow();
       throw error;
@@ -873,7 +873,7 @@ function registerIpcHandlers() {
   ipcMain.handle('ui:new-snip', async () => {
     let region = null;
     try {
-      region = await selectRegionOnScreen();
+      region = await selectRegionOnScreen('snip');
     } catch (error) {
       showMainWindow();
       throw error;

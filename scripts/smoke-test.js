@@ -119,6 +119,10 @@ assert.ok(mainProcess.includes("ipcMain.handle('snip:copy-image'"), 'main proces
 assert.ok(mainProcess.includes('Snips that span multiple displays are not supported yet'), 'multi-display snip boundary must be explicit');
 assert.ok(mainProcess.includes('writeImageToClipboard'), 'main process image clipboard compatibility helper is missing');
 assert.ok(mainProcess.includes('ClipboardItem'), 'main process must support the Electron 45 ClipboardItem image API');
+assert.ok(mainProcess.includes("selectRegionOnScreen('snip')"), 'snip capture must use a snip-specific selection mode');
+
+const overlayRenderer = fs.readFileSync(path.join(root, 'src/renderer/overlay/overlay.js'), 'utf8');
+assert.ok(overlayRenderer.includes("config.mode === 'snip'"), 'selection overlay must distinguish snip and recording instructions');
 
 const preloadMain = fs.readFileSync(path.join(root, 'src/main/preload-main.js'), 'utf8');
 assert.ok(preloadMain.includes('startNewSnip'), 'main preload does not expose snip capture');
