@@ -1,0 +1,78 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src 'self' file: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'">
+  <title>Vibecorder</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="hero">
+      <div>
+        <h1>Vibecorder</h1>
+        <p>Select any desktop region, record it, then dictate a prompt for your coding agent.</p>
+      </div>
+      <button id="new-recording" class="primary" type="button">New recording</button>
+    </header>
+
+    <section class="card">
+      <h2>1. Recording setup</h2>
+      <div class="grid two">
+        <label class="check"><input id="record-mic" type="checkbox"> Microphone during screen recording</label>
+        <label class="check"><input id="record-system" type="checkbox"> System sound during screen recording</label>
+      </div>
+      <div class="form-row">
+        <label for="mic-select">Microphone</label>
+        <select id="mic-select"></select>
+        <button id="enable-mic" type="button">Enable mic access</button>
+        <button id="refresh-mics" type="button">Refresh</button>
+      </div>
+      <div class="form-row compact">
+        <label for="fps-select">Frame rate</label>
+        <select id="fps-select">
+          <option value="15">15 fps</option>
+          <option value="20" selected>20 fps</option>
+          <option value="24">24 fps</option>
+          <option value="30">30 fps</option>
+        </select>
+      </div>
+      <p class="note">After you click <strong>New recording</strong>, drag a rectangle on any monitor. Esc or right-click cancels the selection. The floating controls stay outside the captured rectangle when space allows and are marked as protected from capture.</p>
+      <div id="status" class="status idle">Ready.</div>
+    </section>
+
+    <section id="result-card" class="card hidden">
+      <h2>2. Preview and save</h2>
+      <video id="preview" controls playsinline></video>
+      <div class="path-row">
+        <span>Saved MP4</span>
+        <code id="video-path">No file yet</code>
+      </div>
+      <div class="button-row">
+        <button id="save-as" type="button">Save as…</button>
+        <button id="open-folder" type="button">Open folder</button>
+        <button id="retry-convert" class="hidden" type="button">Retry MP4 conversion</button>
+      </div>
+      <div id="recording-warnings" class="warnings"></div>
+    </section>
+
+    <section id="prompt-card" class="card hidden">
+      <h2>3. Dictate, edit, and copy your prompt</h2>
+      <div class="button-row dictate-row">
+        <button id="dictate" class="primary" type="button">Describe what you want</button>
+        <button id="retry-transcription" class="hidden" type="button">Retry transcription</button>
+        <span id="dictation-status" class="dictation-status">Dictation uses your microphone and does not depend on the screen-recording audio choices.</span>
+      </div>
+      <label class="text-label" for="instructions">Editable instructions</label>
+      <textarea id="instructions" rows="7" placeholder="Stop dictation, wait for transcription, then edit the text here. You can also type directly."></textarea>
+      <label class="text-label" for="prompt-preview">Prompt that will be copied</label>
+      <textarea id="prompt-preview" rows="10" readonly></textarea>
+      <div class="button-row">
+        <button id="copy-prompt" class="primary" type="button" disabled>Copy prompt</button>
+      </div>
+      <p class="note">The copied text references the MP4 path and explicitly says that attaching the file is separate. Paste the text into an agent chat, then attach the MP4 there if the chat supports video attachments.</p>
+    </section>
+  </main>
+  <script src="main.js"></script>
+</body>
+</html>
