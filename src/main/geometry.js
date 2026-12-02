@@ -43,6 +43,37 @@ function isInsideRect(point, rect) {
   return point.x >= rect.x && point.x <= rect.x + rect.width && point.y >= rect.y && point.y <= rect.y + rect.height;
 }
 
+function clampNumber(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function regionEqualsIntersection(region, intersection) {
+  return Boolean(intersection)
+    && intersection.x === region.x
+    && intersection.y === region.y
+    && intersection.width === region.width
+    && intersection.height === region.height;
+}
+
+function cropRectForRegion(region, display, imageSize) {
+  if (!region || !display || !imageSize || !imageSize.width || !imageSize.height) return null;
+  const bounds = display.bounds;
+  if (!bounds || !bounds.width || !bounds.height) return null;
+
+  const scaleX = imageSize.width / bounds.width;
+  const scaleY = imageSize.height / bounds.height;
+  const x1 = Math.floor((region.x - bounds.x) * scaleX);
+  const y1 = Math.floor((region.y - bounds.y) * scaleY);
+  const x2 = Math.ceil((region.x + region.width - bounds.x) * scaleX);
+  const y2 = Math.ceil((region.y + region.height - bounds.y) * scaleY);
+
+  const x = clampNumber(x1, 0, imageSize.width - 1);
+  const y = clampNumber(y1, 0, imageSize.height - 1);
+  const width = clampNumber(x2 - x1, 1, imageSize.width - x);
+  const height = clampNumber(y2 - y1, 1, imageSize.height - y);
+  return { x, y, width, height };
+}
+
 module.exports = {
   intersectRect,
   rectArea,
@@ -50,4 +81,7 @@ module.exports = {
   virtualBounds,
   displaysForRegion,
   isInsideRect,
+  clampNumber,
+  regionEqualsIntersection,
+  cropRectForRegion,
 };

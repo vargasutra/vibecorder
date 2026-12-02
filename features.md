@@ -4,17 +4,21 @@ This document describes the features currently implemented in Vibecorder.
 
 ## Core workflow
 
-- Guided three-step interface: configure recording, preview/save the result, then dictate and copy an agent prompt.
+- Guided three-step interface: configure capture, preview/save the result, then dictate and copy an agent prompt.
 - Snipping Tool-style desktop region selection with a draggable rectangle.
-- Recording preview inside the application after capture finalizes.
+- Recording preview inside the application after video capture finalizes.
+- Screenshot preview inside the application after snip capture.
 - Automatic MP4 copy saved under the user's `Videos\Vibecorder` folder.
-- **Save as…** and **Open folder** actions for completed recordings.
+- Automatic PNG copy saved under the user's `Pictures\Vibecorder` folder.
+- New snips are copied to the Windows image clipboard automatically.
+- **Save as…** and **Open folder** actions for completed recordings and snips.
 - One-click prompt copying to the Windows clipboard.
 
 ## Screen selection and capture
 
 - Multi-monitor aware region selection.
-- Rectangles can span monitor boundaries; affected monitors are captured and composited into one output video.
+- Video rectangles can span monitor boundaries; affected monitors are captured and composited into one output video.
+- Rectangular snips currently must fit within one physical monitor; the boundary is validated explicitly instead of producing a corrupt image.
 - Windows display-scaling/DPI differences are accounted for when mapping screen coordinates to captured pixels.
 - Selection cancellation with **Esc** or right-click.
 - Minimum selection-size validation prevents accidental tiny recordings.
@@ -48,6 +52,16 @@ This document describes the features currently implemented in Vibecorder.
 - Odd-sized captures are normalized to even dimensions during MP4 conversion for codec compatibility.
 - Completed recordings include duration, format, save path, conversion state, and warning metadata in the application state.
 
+## Screenshot capture and image file handling
+
+- Rectangular screenshot capture through the same desktop-region selection overlay used for recording.
+- Captures use Chromium/Electron desktop capture at native screen resolution where available.
+- Screen coordinates are mapped into capture pixels, including negative monitor coordinates in multi-monitor layouts.
+- Snips are encoded and saved as PNG files.
+- Automatic clipboard copy uses Electron's current `ClipboardItem` image API with compatibility fallback for older image clipboard APIs.
+- Manual **Copy image** action reloads the saved PNG and places it back on the Windows image clipboard.
+- Clipboard copy failures are non-fatal: the PNG remains saved and the interface explains how to retry.
+
 ## Dictation and transcription
 
 - Post-recording voice dictation through the selected microphone.
@@ -63,10 +77,11 @@ This document describes the features currently implemented in Vibecorder.
 
 ## Agent prompt handoff
 
-- Automatically generated prompt preview combines the user's instructions with the local MP4 path.
-- Prompt text explicitly states that copying/pasting text does not upload, transfer, or attach the video by itself.
+- Automatically generated prompt preview combines the user's instructions with the local MP4 or PNG path.
+- Video prompts explicitly state that copying/pasting text does not upload, transfer, or attach the video by itself.
+- Screenshot prompts explicitly state that copying/pasting text does not upload, transfer, or attach the screenshot by itself.
 - Clipboard copy is validated so empty prompts are not copied.
-- Designed for agent chats where the user pastes text first and attaches the MP4 separately when supported.
+- Designed for agent chats where the user pastes text first and attaches or pastes the capture separately when supported.
 
 ## Resilience and error handling
 
@@ -89,17 +104,19 @@ This document describes the features currently implemented in Vibecorder.
 
 ## Windows packaging and verification
 
-- Windows NSIS installer output: `Vibecorder-Setup-0.1.0-x64.exe`.
-- Windows portable output: `Vibecorder-Portable-0.1.0-x64.exe`.
+- Windows NSIS installer output: `Vibecorder-Setup-0.2.0-x64.exe`.
+- Windows portable output: `Vibecorder-Portable-0.2.0-x64.exe`.
 - Installer and portable artifacts use distinct filenames.
 - Bundled `ffmpeg` is unpacked from the ASAR archive so the main process can execute it.
-- Smoke tests cover JavaScript syntax, required renderer files, geometry helpers, WAV decoding/resampling, bundled ffmpeg, ONNX Runtime presence, prompt disclaimers, and packaging regression settings.
+- Smoke tests cover JavaScript syntax, required renderer files, geometry helpers, WAV decoding/resampling, bundled ffmpeg, ONNX Runtime presence, prompt disclaimers, snip UI/IPC wiring, and packaging regression settings.
+- A dependency-free Chrome DevTools Protocol validation script can drive a real snip capture, verify the PNG file and preview, and check automatic image copy, manual image copy, and prompt copy against the Windows clipboard.
 - Windows packaging currently skips electron-builder's ASAR-integrity resource embedding because that step produced a packaged executable whose renderer crashed during validation.
 
 ## Current boundaries
 
 - Windows 10/11 is the supported target platform.
 - System-audio capture depends on Windows/Chromium loopback availability.
-- The copied prompt does not automatically upload or attach the MP4 to an external chat.
+- The copied prompt does not automatically upload or attach the MP4/PNG to an external chat.
+- Snips that span multiple physical monitors are not supported yet.
 - The application is not currently code-signed, so Windows or antivirus software may show trust prompts for packaged executables.
 - Whisper model download requires network access on first use or when switching to an uncached model.

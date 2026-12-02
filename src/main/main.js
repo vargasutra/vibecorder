@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, screen, desktopCapturer, session, dialog, shell, clipboard } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, desktopCapturer, session, dialog, shell, clipboard, nativeImage, ClipboardItem } = require('electron');
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const { spawn } = require('child_process');
 const { pathToFileURL } = require('url');
 const { createTranscriptionService } = require('./transcription');
-const { intersectRect, virtualBounds, displaysForRegion } = require('./geometry');
+const { intersectRect, virtualBounds, displaysForRegion, regionEqualsIntersection, cropRectForRegion } = require('./geometry');
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
@@ -16,6 +16,8 @@ app.commandLine.appendSwitch('disable-renderer-backgrounding');
 const CONTROL_WIDTH = 318;
 const CONTROL_HEIGHT = 58;
 const MIN_SELECTION_SIZE = 8;
+const SNIP_CAPTURE_SETTLE_MS = 180;
+const CLIPBOARD_WRITE_TIMEOUT_MS = 3000;
 
 let mainWindow = null;
 let overlayWindow = null;
@@ -24,6 +26,7 @@ let recorderWindow = null;
 let recorderLoadPromise = null;
 let activeSelection = null;
 let activeSession = null;
+let activeSnip = null;
 let stoppingSession = false;
 let adjustingControlPosition = false;
 let recorderRequestSequence = 0;
@@ -40,12 +43,15 @@ function displayInfo(display) {
     bounds: { ...display.bounds },
     scaleFactor: display.scaleFactor,
     size: { ...display.size },
-    primary: display.primary === true,
   };
 }
 
 function getDisplays() {
-  return screen.getAllDisplays().map(displayInfo);
+  const primaryDisplay = screen.getPrimaryDisplay();
+  return screen.getAllDisplays().map((display) => ({
+    ...displayInfo(display),
+    primary: Boolean(primaryDisplay && display.id === primaryDisplay.id),
+  }));
 }
 
 function sendToWindow(window, channel, payload) {
@@ -289,6 +295,7 @@ function closeOverlayWindow() {
 }
 
 async function selectRegionOnScreen() {
+  if (activeSelection) throw new Error('Finish or cancel the current screen selection first.');
   const displays = getDisplays();
   if (!displays.length) throw new Error('No displays were detected.');
   const bounds = virtualBounds(displays);
@@ -450,6 +457,128 @@ function getVideoDirectory() {
   } catch (_error) {
     return path.join(app.getPath('userData'), 'recordings');
   }
+}
+
+function getImageDirectory() {
+  try {
+    return path.join(app.getPath('pictures'), 'Vibecorder');
+  } catch (_error) {
+    return path.join(app.getPath('userData'), 'snips');
+  }
+}
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function withTimeout(promise, timeoutMs, message) {
+  let timeout = null;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise((_resolve, reject) => {
+        timeout = setTimeout(() => reject(new Error(message)), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timeout) clearTimeout(timeout);
+  }
+}
+
+async function writeImageToClipboard(image) {
+  if (typeof clipboard.writeImage === 'function') {
+    clipboard.writeImage(image);
+    return;
+  }
+  if (typeof clipboard.write === 'function' && typeof ClipboardItem === 'function' && typeof Blob !== 'undefined') {
+    const pngBuffer = image.toPNG();
+    await withTimeout(clipboard.write([
+      new ClipboardItem({
+        'image/png': new Blob([new Uint8Array(pngBuffer)], { type: 'image/png' }),
+      }),
+    ]), CLIPBOARD_WRITE_TIMEOUT_MS, 'Timed out while writing the snip image to the clipboard.');
+    return;
+  }
+  throw new Error('This Electron build does not expose image clipboard writes.');
+}
+
+async function captureSourceForDisplay(display, displayIndex) {
+  const targetWidth = Math.max(1, Math.round(display.size.width * display.scaleFactor));
+  const targetHeight = Math.max(1, Math.round(display.size.height * display.scaleFactor));
+  const sources = await desktopCapturer.getSources({
+    types: ['screen'],
+    thumbnailSize: { width: targetWidth, height: targetHeight },
+  });
+  const source = sources.find((candidate) => String(candidate.display_id) === String(display.id))
+    || sources[displayIndex]
+    || sources[0];
+  if (!source || !source.thumbnail || source.thumbnail.isEmpty()) {
+    throw new Error(`Could not capture ${display.label || 'the selected display'}.`);
+  }
+  return source;
+}
+
+function snipPayload(snip) {
+  return {
+    snipId: snip.id,
+    state: 'ready',
+    imagePath: snip.filePath,
+    fileUrl: pathToFileURL(snip.filePath).href,
+    width: snip.width,
+    height: snip.height,
+    region: snip.region,
+    copied: Boolean(snip.copied),
+    copyError: snip.copyError || null,
+    createdAt: snip.createdAt.toISOString(),
+  };
+}
+
+async function captureRectangularSnip(region) {
+  const displays = getDisplays();
+  const affectedEntries = displaysForRegion(region, displays);
+  if (!affectedEntries.length) throw new Error('The selected rectangle does not intersect a display.');
+  if (affectedEntries.length !== 1 || !regionEqualsIntersection(region, affectedEntries[0].intersection)) {
+    throw new Error('Snips that span multiple displays are not supported yet. Select a rectangle within one display.');
+  }
+
+  const entry = affectedEntries[0];
+  const displayIndex = displays.findIndex((display) => display.id === entry.display.id);
+  const source = await captureSourceForDisplay(entry.display, Math.max(0, displayIndex));
+  const imageSize = source.thumbnail.getSize();
+  const cropRect = cropRectForRegion(region, entry.display, imageSize);
+  if (!cropRect || cropRect.width < 1 || cropRect.height < 1) {
+    throw new Error('The selected rectangle could not be mapped to the screen capture.');
+  }
+
+  const cropped = source.thumbnail.crop(cropRect);
+  const pngBuffer = cropped.toPNG();
+  if (!pngBuffer.length) throw new Error('The screenshot encoder did not produce PNG data.');
+
+  const createdAt = new Date();
+  const imageDirectory = await ensureDirectory(getImageDirectory());
+  const filePath = uniqueFilePath(imageDirectory, `Vibecorder Snip ${makeTimestamp(createdAt)}`, '.png');
+  await fsp.writeFile(filePath, pngBuffer);
+
+  let copied = true;
+  let copyError = null;
+  try {
+    await writeImageToClipboard(cropped);
+  } catch (error) {
+    copied = false;
+    copyError = serializeError(error);
+  }
+
+  activeSnip = {
+    id: crypto.randomUUID(),
+    filePath,
+    width: cropRect.width,
+    height: cropRect.height,
+    region,
+    createdAt,
+    copied,
+    copyError,
+  };
+  return snipPayload(activeSnip);
 }
 
 async function promoteMp4(session) {
@@ -720,7 +849,13 @@ function registerIpcHandlers() {
       throw new Error('Finish the current recording before starting another one.');
     }
 
-    const region = await selectRegionOnScreen();
+    let region = null;
+    try {
+      region = await selectRegionOnScreen();
+    } catch (error) {
+      showMainWindow();
+      throw error;
+    }
     if (!region) {
       showMainWindow();
       return { cancelled: true };
@@ -729,6 +864,31 @@ function registerIpcHandlers() {
     try {
       const result = await startRecording(region, options || {});
       return { cancelled: false, started: true, result };
+    } catch (error) {
+      showMainWindow();
+      throw error;
+    }
+  });
+
+  ipcMain.handle('ui:new-snip', async () => {
+    let region = null;
+    try {
+      region = await selectRegionOnScreen();
+    } catch (error) {
+      showMainWindow();
+      throw error;
+    }
+    if (!region) {
+      showMainWindow();
+      return { cancelled: true };
+    }
+
+    try {
+      await delay(SNIP_CAPTURE_SETTLE_MS);
+      const result = await captureRectangularSnip(region);
+      showMainWindow();
+      broadcastEvent('snip-ready', result);
+      return { cancelled: false, captured: true, result };
     } catch (error) {
       showMainWindow();
       throw error;
@@ -832,9 +992,48 @@ function registerIpcHandlers() {
     }
   });
 
+  ipcMain.handle('snip:save-as', async () => {
+    if (!activeSnip || !activeSnip.filePath) throw new Error('There is no snip to save.');
+    const defaultDirectory = getImageDirectory();
+    const defaultPath = path.join(defaultDirectory, `Vibecorder Snip ${makeTimestamp(activeSnip.createdAt)}.png`);
+    const result = await dialog.showSaveDialog(mainWindow, {
+      title: 'Save snip as PNG',
+      defaultPath,
+      filters: [{ name: 'PNG image', extensions: ['png'] }],
+    });
+    if (result.canceled || !result.filePath) return { cancelled: true, imagePath: activeSnip.filePath };
+
+    let targetPath = result.filePath;
+    if (!targetPath.toLowerCase().endsWith('.png')) targetPath += '.png';
+    if (path.resolve(targetPath) !== path.resolve(activeSnip.filePath)) {
+      await fsp.copyFile(activeSnip.filePath, targetPath);
+    }
+    activeSnip.filePath = targetPath;
+    const payload = snipPayload(activeSnip);
+    broadcastEvent('snip-saved', payload);
+    return { cancelled: false, ...payload };
+  });
+
+  ipcMain.handle('snip:open-folder', async () => {
+    if (!activeSnip || !activeSnip.filePath) throw new Error('There is no snip file to show.');
+    shell.showItemInFolder(activeSnip.filePath);
+    return true;
+  });
+
+  ipcMain.handle('snip:copy-image', async () => {
+    if (!activeSnip || !activeSnip.filePath) throw new Error('There is no snip image to copy.');
+    const buffer = await fsp.readFile(activeSnip.filePath);
+    const image = nativeImage.createFromBuffer(buffer);
+    if (image.isEmpty()) throw new Error('The saved snip could not be decoded as an image.');
+    await writeImageToClipboard(image);
+    activeSnip.copied = true;
+    activeSnip.copyError = null;
+    return true;
+  });
+
   ipcMain.handle('prompt:copy', async (_event, text) => {
     if (!text || !String(text).trim()) throw new Error('There is no prompt text to copy.');
-    clipboard.writeText(String(text));
+    await withTimeout(clipboard.writeText(String(text)), CLIPBOARD_WRITE_TIMEOUT_MS, 'Timed out while writing the prompt to the clipboard.');
     return true;
   });
 

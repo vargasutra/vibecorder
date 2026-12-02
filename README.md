@@ -1,11 +1,11 @@
 # Vibecorder
 
-Vibecorder is a Windows desktop app that combines Snipping Tool-style rectangle selection with desktop-region recording, optional microphone/system audio, MP4 preview/save, local voice dictation, and a one-click agent prompt copied to the clipboard.
+Vibecorder is a Windows desktop app that combines Snipping Tool-style rectangle selection with desktop-region video recording and rectangular screenshot capture. It supports optional microphone/system audio, MP4/PNG preview and save, automatic image clipboard copy, local voice dictation, and a one-click agent prompt copied to the clipboard.
 
 ## Technical choices
 
 - **Framework:** Electron 45 on Node.js. Electron provides stable Windows windowing, multi-monitor DPI information, always-on-top utility windows, clipboard/file dialogs, and straightforward NSIS/portable packaging.
-- **Screen capture:** Chromium `desktopCapturer` + `getDisplayMedia` through Electron's `session.setDisplayMediaRequestHandler`. A hidden renderer composites the selected region onto a canvas. Selections can intersect multiple monitors; each affected monitor is captured and only the selected pixels are composited. Coordinates are handled in DIPs and scaled from each monitor's actual capture-frame size, so Windows display scaling is accounted for.
+- **Screen capture:** video recording uses Chromium `desktopCapturer` + `getDisplayMedia` through Electron's `session.setDisplayMediaRequestHandler`. A hidden renderer composites the selected region onto a canvas. Video selections can intersect multiple monitors; each affected monitor is captured and only the selected pixels are composited. Rectangular snips use desktop-capture screenshots cropped in the main process and currently must fit within one physical monitor. Coordinates are scaled from each monitor's actual capture-frame size, so Windows display scaling and negative multi-monitor coordinates are accounted for.
 - **Recording audio:** microphone input comes from `getUserMedia`; system output uses Chromium's Windows WASAPI loopback (`audio: 'loopback'`) where available. The two sources are independent and are mixed in a Web Audio graph. No virtual audio cable is required for system loopback.
 - **Video encoding:** `MediaRecorder` writes fragmented chunks continuously to disk so a long recording is not held in memory. Direct H.264 MP4 is used when Chromium supports it. Otherwise Vibecorder records WebM and converts it to H.264/AAC MP4 with the bundled `ffmpeg-static` binary.
 - **Speech-to-text:** local Whisper inference through `@huggingface/transformers` and ONNX Runtime. The default model is `Xenova/whisper-tiny.en` for a small/fast first-run download. Dictation WAVs are preserved if transcription fails, and the text area is never overwritten automatically.
@@ -47,14 +47,15 @@ The ffmpeg executable is configured to be unpacked from the ASAR archive so the 
 1. Open Vibecorder.
 2. Optionally enable **Microphone during screen recording** and/or **System sound during screen recording**. These choices are independent of post-recording dictation.
 3. Choose a microphone and frame rate.
-4. Click **New recording**.
-5. Drag a rectangle over any part of any monitor. Press **Esc** or right-click to cancel. Cross-monitor rectangles are supported; the output canvas uses the highest capture scale among the affected displays.
-6. Use the small floating bar to **Pause**, **Resume**, or **Stop**. Drag the bar by its grip. The app positions/repositions it outside the selected rectangle where desktop space allows and marks it with Windows content protection so it is not included in the capture.
-7. After stopping, wait for MP4 finalization. Preview the video in the main window. Vibecorder also auto-saves a copy under `Videos\Vibecorder`; use **Save as…** to choose a different location or **Open folder** to locate it.
-8. Click **Describe what you want** and speak. Click it again to stop. The first transcription downloads the Whisper model, so it can take longer.
-9. Edit the transcribed text manually. If transcription fails, the WAV remains saved and **Retry transcription** is available.
-10. Review the generated prompt preview and click **Copy prompt**.
-11. Paste the text into an agent chat. If the chat supports attachments, attach the MP4 separately. The prompt intentionally states that pasted text does **not** upload or transfer the video by itself.
+4. Click **New recording** for video or **New snip** for a screenshot.
+5. Drag a rectangle over any part of a monitor. Press **Esc** or right-click to cancel. Cross-monitor rectangles are supported for video; snips currently must fit within one physical monitor.
+6. For video, use the small floating bar to **Pause**, **Resume**, or **Stop**. Drag the bar by its grip. The app positions/repositions it outside the selected rectangle where desktop space allows and marks it with Windows content protection so it is not included in the capture.
+7. For video, wait for MP4 finalization and preview the result. Vibecorder auto-saves a copy under `Videos\Vibecorder`. For a snip, preview the PNG in the main window; Vibecorder auto-saves it under `Pictures\Vibecorder` and copies the image to the clipboard automatically.
+8. Use **Save as…** to choose a different location, **Open folder** to locate the capture, or **Copy image** to place a snip back on the clipboard.
+9. Click **Describe what you want** and speak. Click it again to stop. The first transcription downloads the Whisper model, so it can take longer.
+10. Edit the transcribed text manually. If transcription fails, the WAV remains saved and **Retry transcription** is available.
+11. Review the generated prompt preview and click **Copy prompt**.
+12. Paste the text into an agent chat. If the chat supports attachments, attach or paste the MP4/PNG separately. The prompt intentionally states that pasted text does **not** upload or transfer the capture by itself.
 
 ## Error-handling behavior
 
@@ -64,7 +65,8 @@ The ffmpeg executable is configured to be unpacked from the ASAR archive so the 
 - Video chunks are streamed to a temporary file during recording instead of accumulated only in memory.
 - Completed captures are retained in the temporary session directory even if MP4 conversion, auto-save, or Save As fails.
 - Dictation audio is written before transcription. A transcription/model/network failure does not erase typed or previously transcribed text.
-- The copied prompt includes the local MP4 path and an explicit attachment disclaimer.
+- The copied prompt includes the local MP4 or PNG path and an explicit attachment disclaimer.
+- Automatic snip image clipboard failure does not delete the saved PNG; use **Copy image** to retry.
 
 ## Configuration
 

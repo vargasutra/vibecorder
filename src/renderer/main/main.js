@@ -4,6 +4,7 @@
   const api = window.vibecorder;
   const elements = {
     newRecording: document.getElementById('new-recording'),
+    newSnip: document.getElementById('new-snip'),
     recordMic: document.getElementById('record-mic'),
     recordSystem: document.getElementById('record-system'),
     micSelect: document.getElementById('mic-select'),
@@ -18,6 +19,13 @@
     openFolder: document.getElementById('open-folder'),
     retryConvert: document.getElementById('retry-convert'),
     recordingWarnings: document.getElementById('recording-warnings'),
+    snipCard: document.getElementById('snip-card'),
+    snipPreview: document.getElementById('snip-preview'),
+    snipPath: document.getElementById('snip-path'),
+    copyImage: document.getElementById('copy-image'),
+    saveSnipAs: document.getElementById('save-snip-as'),
+    openSnipFolder: document.getElementById('open-snip-folder'),
+    snipWarnings: document.getElementById('snip-warnings'),
     promptCard: document.getElementById('prompt-card'),
     dictate: document.getElementById('dictate'),
     retryTranscription: document.getElementById('retry-transcription'),
@@ -28,6 +36,8 @@
   };
 
   let currentRecording = null;
+  let currentSnip = null;
+  let currentEvidenceType = null;
   let microphoneDevices = [];
   let dictation = null;
   let lastFailedDictationPath = null;
@@ -137,6 +147,28 @@
     }
   }
 
+  async function startNewSnip() {
+    elements.newSnip.disabled = true;
+    setStatus('Drag a rectangle over the desktop area to snip. Esc or right-click cancels.', 'busy');
+    try {
+      const result = await api.startNewSnip();
+      if (result.cancelled) {
+        setStatus('Selection canceled. Nothing was captured.', 'idle');
+      } else {
+        updateSnip(result.result);
+        if (result.result.copyError) {
+          setStatus(`Snip captured and saved, but automatic clipboard copy failed: ${result.result.copyError}`, 'error');
+        } else {
+          setStatus(`Snip captured and copied to the clipboard. Saved PNG: ${result.result.width} × ${result.result.height}.`, 'ok');
+        }
+      }
+    } catch (error) {
+      setStatus(`Could not capture snip: ${errorText(error)}`, 'error');
+    } finally {
+      elements.newSnip.disabled = false;
+    }
+  }
+
   function buildWarnings(payload) {
     const warnings = [...(payload.warnings || [])];
     if (payload.autoSaveError) {
@@ -148,8 +180,15 @@
     elements.recordingWarnings.textContent = warnings.join('\n');
   }
 
+  function updateCopyPromptState() {
+    const hasVideo = currentEvidenceType === 'video' && currentRecording && currentRecording.videoPath;
+    const hasSnip = currentEvidenceType === 'snip' && currentSnip && currentSnip.imagePath;
+    elements.copyPrompt.disabled = !(hasVideo || hasSnip);
+  }
+
   function updateRecording(payload) {
     currentRecording = { ...(currentRecording || {}), ...payload };
+    currentEvidenceType = 'video';
     elements.resultCard.classList.remove('hidden');
     elements.promptCard.classList.remove('hidden');
 
@@ -158,23 +197,50 @@
       elements.videoPath.textContent = payload.videoPath;
       elements.saveAs.disabled = false;
       elements.openFolder.disabled = false;
-      elements.copyPrompt.disabled = false;
     } else {
       elements.preview.removeAttribute('src');
       elements.videoPath.textContent = payload.capturePath ? `MP4 unavailable; capture preserved at ${payload.capturePath}` : 'No MP4 file yet';
       elements.saveAs.disabled = true;
-      elements.copyPrompt.disabled = true;
     }
 
     elements.retryConvert.classList.toggle('hidden', !payload.conversionError);
     buildWarnings(payload);
+    updateCopyPromptState();
     updatePromptPreview();
   }
 
-  function buildPromptText() {
+  function updateSnip(payload) {
+    if (!payload) return;
+    currentSnip = { ...(currentSnip || {}), ...payload };
+    currentEvidenceType = 'snip';
+    elements.snipCard.classList.remove('hidden');
+    elements.promptCard.classList.remove('hidden');
+
+    if (payload.fileUrl && payload.imagePath) {
+      elements.snipPreview.src = payload.fileUrl;
+      elements.snipPreview.alt = `Captured screenshot preview, ${payload.width} by ${payload.height} pixels`;
+      elements.snipPath.textContent = payload.imagePath;
+      elements.copyImage.disabled = false;
+      elements.saveSnipAs.disabled = false;
+      elements.openSnipFolder.disabled = false;
+    } else {
+      elements.snipPreview.removeAttribute('src');
+      elements.snipPath.textContent = 'No PNG file yet';
+      elements.copyImage.disabled = true;
+      elements.saveSnipAs.disabled = true;
+      elements.openSnipFolder.disabled = true;
+    }
+
+    elements.snipWarnings.textContent = payload.copyError
+      ? `Automatic clipboard copy failed (${payload.copyError}). Use Copy image to try again.`
+      : '';
+    updateCopyPromptState();
+    updatePromptPreview();
+  }
+
+  function buildVideoPromptText(instructions) {
     const videoPath = currentRecording && currentRecording.videoPath ? currentRecording.videoPath : '(no saved MP4 path available yet)';
     const duration = currentRecording && currentRecording.durationMs ? formatDuration(currentRecording.durationMs) : 'unknown duration';
-    const instructions = elements.instructions.value.trim() || '(No instructions have been written yet. Edit this section before or after copying.)';
 
     return [
       'I recorded a Windows desktop region to provide visual context for this request.',
@@ -187,6 +253,29 @@
       'Instructions:',
       instructions,
     ].join('\n');
+  }
+
+  function buildSnipPromptText(instructions) {
+    const imagePath = currentSnip && currentSnip.imagePath ? currentSnip.imagePath : '(no saved PNG path available yet)';
+    const dimensions = currentSnip && currentSnip.width && currentSnip.height ? `${currentSnip.width} × ${currentSnip.height} pixels` : 'unknown dimensions';
+
+    return [
+      'I captured a Windows desktop screenshot to provide visual context for this request.',
+      '',
+      `Saved PNG file path: ${imagePath}`,
+      `Image dimensions: ${dimensions}`,
+      '',
+      'Important attachment note: this text prompt only references the screenshot path. Pasting this text does not upload, transfer, or attach the screenshot by itself. If the agent chat supports image attachments or pasted images, provide the PNG separately in that chat. If it does not, tell the agent how you are providing the file instead of assuming the paste transferred it.',
+      '',
+      'Instructions:',
+      instructions,
+    ].join('\n');
+  }
+
+  function buildPromptText() {
+    const instructions = elements.instructions.value.trim() || '(No instructions have been written yet. Edit this section before or after copying.)';
+    if (currentEvidenceType === 'snip') return buildSnipPromptText(instructions);
+    return buildVideoPromptText(instructions);
   }
 
   function updatePromptPreview() {
@@ -215,6 +304,12 @@
     } else if (name === 'video-saved') {
       updateRecording(data);
       setStatus(`Saved MP4 to ${data.videoPath}`, 'ok');
+    } else if (name === 'snip-ready') {
+      updateSnip(data);
+      if (!data.copyError) setStatus(`Snip captured and copied to the clipboard. Saved PNG: ${data.width} × ${data.height}.`, 'ok');
+    } else if (name === 'snip-saved') {
+      updateSnip(data);
+      setStatus(`Saved PNG to ${data.imagePath}`, 'ok');
     } else if (name === 'recording-warning') {
       if (data.warning) setStatus(data.warning, 'error');
     } else if (name === 'recording-error') {
@@ -253,6 +348,35 @@
       setStatus(`MP4 conversion failed again: ${errorText(error)}. The original capture is still preserved.`, 'error');
     } finally {
       elements.retryConvert.disabled = false;
+    }
+  }
+
+  async function saveSnipAs() {
+    try {
+      const result = await api.saveSnipAs();
+      if (!result.cancelled) {
+        updateSnip(result);
+        setStatus(`Saved PNG to ${result.imagePath}`, 'ok');
+      }
+    } catch (error) {
+      setStatus(`Save failed: ${errorText(error)}. The original PNG was not deleted.`, 'error');
+    }
+  }
+
+  async function openSnipFolder() {
+    try {
+      await api.openSnipFolder();
+    } catch (error) {
+      setStatus(errorText(error), 'error');
+    }
+  }
+
+  async function copySnipImage() {
+    try {
+      await api.copySnipImage();
+      setStatus('Snip image copied to the clipboard.', 'ok');
+    } catch (error) {
+      setStatus(`Copy image failed: ${errorText(error)}`, 'error');
     }
   }
 
@@ -426,18 +550,23 @@
     updatePromptPreview();
     try {
       await api.copyPrompt(elements.promptPreview.value);
-      setStatus('Prompt copied to the clipboard. Paste it into your agent chat, then attach the MP4 separately if supported.', 'ok');
+      const mediaName = currentEvidenceType === 'snip' ? 'PNG' : 'MP4';
+      setStatus(`Prompt copied to the clipboard. Paste it into your agent chat, then attach or paste the ${mediaName} separately if supported.`, 'ok');
     } catch (error) {
       setStatus(`Copy failed: ${errorText(error)}`, 'error');
     }
   }
 
   elements.newRecording.addEventListener('click', startNewRecording);
+  elements.newSnip.addEventListener('click', startNewSnip);
   elements.enableMic.addEventListener('click', enableMicrophoneAccess);
   elements.refreshMics.addEventListener('click', refreshMicrophones);
   elements.saveAs.addEventListener('click', saveVideoAs);
   elements.openFolder.addEventListener('click', openVideoFolder);
   elements.retryConvert.addEventListener('click', retryConversion);
+  elements.copyImage.addEventListener('click', copySnipImage);
+  elements.saveSnipAs.addEventListener('click', saveSnipAs);
+  elements.openSnipFolder.addEventListener('click', openSnipFolder);
   elements.dictate.addEventListener('click', () => {
     if (dictation) stopDictation();
     else startDictation();

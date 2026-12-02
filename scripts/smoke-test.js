@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { decodeWavToMono16k, TARGET_SAMPLE_RATE } = require('../src/main/transcription');
-const { intersectRect, displaysForRegion, virtualBounds } = require('../src/main/geometry');
+const { intersectRect, displaysForRegion, virtualBounds, cropRectForRegion, regionEqualsIntersection } = require('../src/main/geometry');
 
 const root = path.join(__dirname, '..');
 
@@ -26,6 +26,7 @@ function checkSyntax(relativePath) {
   'src/renderer/control/control.js',
   'src/renderer/overlay/overlay.js',
   'src/renderer/recorder/recorder.js',
+  'scripts/cdp-snip-smoke.js',
 ].forEach(checkSyntax);
 
 for (const file of [
@@ -49,6 +50,26 @@ const displays = [
 ];
 assert.deepStrictEqual(virtualBounds(displays), { x: 0, y: 0, width: 3840, height: 1080 });
 assert.strictEqual(displaysForRegion({ x: 1800, y: 100, width: 300, height: 200 }, displays).length, 2, 'cross-monitor regions must be detected');
+
+const containedRegion = { x: 100, y: 120, width: 250, height: 140 };
+const containedDisplay = {
+  bounds: { x: 0, y: 0, width: 1000, height: 800 },
+};
+assert.strictEqual(
+  regionEqualsIntersection(containedRegion, intersectRect(containedRegion, containedDisplay.bounds)),
+  true,
+  'single-display snip containment detection failed',
+);
+assert.deepStrictEqual(
+  cropRectForRegion(containedRegion, containedDisplay, { width: 2000, height: 1600 }),
+  { x: 200, y: 240, width: 500, height: 280 },
+  'snip crop mapping must scale logical screen coordinates into capture pixels',
+);
+assert.deepStrictEqual(
+  cropRectForRegion({ x: -900, y: 100, width: 400, height: 200 }, { bounds: { x: -1920, y: 0, width: 1920, height: 1080 } }, { width: 1920, height: 1080 }),
+  { x: 1020, y: 100, width: 400, height: 200 },
+  'snip crop mapping must handle negative multi-monitor coordinates',
+);
 
 function makeWavPcm16(samples, sampleRate) {
   const buffer = Buffer.alloc(44 + samples.length * 2);
@@ -81,6 +102,27 @@ assert.ok(fs.existsSync(path.join(root, 'node_modules/onnxruntime-node')), 'onnx
 
 const mainRenderer = fs.readFileSync(path.join(root, 'src/renderer/main/main.js'), 'utf8');
 assert.ok(mainRenderer.includes('does not upload, transfer, or attach the video by itself'), 'copy-prompt disclaimer is missing');
+assert.ok(mainRenderer.includes('does not upload, transfer, or attach the screenshot by itself'), 'screenshot copy-prompt disclaimer is missing');
+assert.ok(mainRenderer.includes('startNewSnip'), 'renderer snip startup flow is missing');
+assert.ok(mainRenderer.includes('copySnipImage'), 'renderer snip clipboard flow is missing');
+
+const mainHtml = fs.readFileSync(path.join(root, 'src/renderer/main/index.html'), 'utf8');
+assert.ok(mainHtml.includes('id="new-snip"'), 'main UI is missing the New snip button');
+assert.ok(mainHtml.includes('id="snip-preview"'), 'main UI is missing the snip preview');
+assert.ok(mainHtml.includes("img-src 'self' file: blob: data:"), 'main UI CSP must allow local snip image previews');
+const mainIds = [...mainHtml.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
+assert.strictEqual(new Set(mainIds).size, mainIds.length, 'main UI contains duplicate element IDs');
+
+const mainProcess = fs.readFileSync(path.join(root, 'src/main/main.js'), 'utf8');
+assert.ok(mainProcess.includes("ipcMain.handle('ui:new-snip'"), 'main process snip capture IPC is missing');
+assert.ok(mainProcess.includes("ipcMain.handle('snip:copy-image'"), 'main process snip clipboard IPC is missing');
+assert.ok(mainProcess.includes('Snips that span multiple displays are not supported yet'), 'multi-display snip boundary must be explicit');
+assert.ok(mainProcess.includes('writeImageToClipboard'), 'main process image clipboard compatibility helper is missing');
+assert.ok(mainProcess.includes('ClipboardItem'), 'main process must support the Electron 45 ClipboardItem image API');
+
+const preloadMain = fs.readFileSync(path.join(root, 'src/main/preload-main.js'), 'utf8');
+assert.ok(preloadMain.includes('startNewSnip'), 'main preload does not expose snip capture');
+assert.ok(preloadMain.includes('copySnipImage'), 'main preload does not expose snip image copying');
 
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 assert.strictEqual(packageJson.build.disableAsarIntegrity, true, 'Windows packaging must skip the ASAR integrity resource update that breaks the packaged renderer');
