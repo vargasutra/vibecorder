@@ -1,0 +1,206 @@
+# Vibecorder Feature Requests
+
+This document lists proposed features that are not currently implemented. They are organized by how directly they improve the intended workflow: recording a visual problem, explaining it by voice, and handing both the video and instructions to an AI coding agent.
+
+## Highest priority
+
+### 1. Crash recovery on next launch
+
+When Vibecorder starts, it should scan its temporary recording folders for incomplete sessions.
+
+If recoverable video data exists, the app should offer to:
+
+- Finalize or convert the recoverable capture
+- Save it into the normal recordings folder
+- Open its containing folder
+- Delete unrecoverable temporary data after user confirmation
+
+This is especially important after a system crash, power loss, or unexpected application termination.
+
+### 2. Copy video file button
+
+Add a button that copies the actual video file to the Windows clipboard, separate from copying the text prompt.
+
+Possible actions:
+
+- **Copy prompt**
+- **Copy video file**
+- Optional combined action: **Copy prompt and video path**
+
+This would make it easier to paste the recording into Explorer, chat applications, or other tools.
+
+### 3. Agent-ready bundle export
+
+Add an export mode that creates a folder or zip archive containing everything an AI agent might need:
+
+- The final video
+- The generated prompt
+- The dictated/transcribed instructions as a text file
+- Several extracted video frames as images
+- Optional first/middle/last thumbnails
+- Metadata such as duration, resolution, frame rate, recording time, and warnings
+
+This would help when a chat accepts images but not video, or when video processing fails.
+
+### 4. Repeat last region
+
+Add a **Repeat last recording area** option.
+
+This should reuse the most recent successful screen rectangle so the user does not need to redraw the same selection after a failed or incomplete take.
+
+### 5. Global hotkeys
+
+Add configurable keyboard shortcuts for common actions:
+
+- Start a new recording
+- Pause/resume recording
+- Stop recording
+- Mark an important moment
+- Cancel selection
+
+Hotkeys should be removable or configurable because they can conflict with other applications.
+
+### 6. Optional WebM export
+
+Add an output-format choice:
+
+- MP4 only
+- WebM only
+- Both MP4 and WebM
+
+MP4 should remain the default because it is broadly compatible, but WebM may work better with some AI chat or browser-based video-processing pipelines.
+
+## High value
+
+### 7. Mark important moments during recording
+
+Add a button or hotkey that marks the current timestamp while recording.
+
+The generated prompt should include the marked moments, for example:
+
+```text
+Important moments: 0:12, 0:38, 1:04
+```
+
+This helps an AI agent focus on the most important parts of a longer video.
+
+### 8. Microphone level meter
+
+Show a small live input-level meter before and during recording.
+
+This helps the user confirm that the selected microphone is working before they waste time recording silent narration.
+
+### 9. Simple trimming
+
+After recording, allow the user to trim unwanted material from the beginning and end.
+
+The interface can remain simple:
+
+- Set start point
+- Set end point
+- Save trimmed copy
+
+The original untrimmed file should be preserved unless the user explicitly chooses otherwise.
+
+### 10. Countdown before recording
+
+Add an optional countdown before capture starts, such as 3 seconds.
+
+This gives the user time to prepare the window, mouse position, or demonstration before recording begins.
+
+### 11. Cursor highlight and click indicator
+
+Add optional visual aids to the captured video:
+
+- Highlight around the mouse cursor
+- Visible flash or ring when clicking
+- Optional key-press display for common shortcuts
+
+This makes demonstrations easier for humans and AI agents to interpret.
+
+### 12. Prompt templates
+
+Add selectable prompt templates for common use cases:
+
+- Bug report
+- Feature request
+- Explain this behavior
+- Compare expected and actual behavior
+- Before/after regression report
+- Audio/video synchronization issue
+
+Templates should remain editable before copying.
+
+## Additional useful ideas
+
+### 13. Recording time and file-size estimate
+
+Show elapsed time and approximate current file size while recording.
+
+This helps the user avoid accidentally creating very long or very large recordings.
+
+### 14. Audio monitoring/test button
+
+Add a small microphone test that records a few seconds and plays it back or reports whether speech was detected.
+
+### 15. Session metadata file
+
+Save a small metadata file beside each recording containing:
+
+- Recording date/time
+- Duration
+- Resolution
+- Frame rate
+- Audio options used
+- Warnings
+- Application version
+- Selected microphone name, if available
+
+This can help future debugging and agent handoff.
+
+### 16. Safe mode
+
+Add a troubleshooting mode that uses more conservative capture settings, such as:
+
+- Lower frame rate
+- No system audio
+- No microphone audio
+- Reduced hardware acceleration where controllable
+- Smaller capture scale
+
+This would help isolate unstable graphics, audio, or capture-driver behavior.
+
+### 17. Privacy tools
+
+Optional privacy features could include:
+
+- Blur selected parts of the capture after recording
+- Warn before recording the full screen
+- Exclude password-manager or sensitive windows where technically possible
+
+These are more complex and should be considered carefully before implementation.
+
+### 18. Automatic cleanup controls
+
+Add user-controlled cleanup settings for old temporary files and recovered sessions.
+
+Examples:
+
+- Keep temporary sessions for 7 days
+- Delete temporary files after successful save
+- Ask before deleting anything
+
+Automatic deletion should never happen without a clear setting or confirmation.
+
+## Recommended implementation order
+
+The most useful first batch would be:
+
+1. Crash recovery on next launch
+2. Copy video file button
+3. Agent-ready bundle export
+4. Repeat last region
+5. Global hotkeys
+6. Optional WebM export
+
+These six features most directly support the core purpose of Vibecorder: quickly showing an AI coding agent exactly what happened and what the user wants changed.
