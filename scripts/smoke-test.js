@@ -8,6 +8,7 @@ const { spawnSync } = require('child_process');
 const { decodeWavToMono16k, TARGET_SAMPLE_RATE } = require('../src/main/transcription');
 const { intersectRect, displaysForRegion, virtualBounds, cropRectForRegion, regionEqualsIntersection } = require('../src/main/geometry');
 const { removeRecoveryMetadata, scanRecoverySessions, writeRecoveryMetadata } = require('../src/main/recovery');
+const { defaultHotkeyAssignments, findHotkeyConflict, mergeHotkeyAssignments, normalizeAccelerator } = require('../src/main/hotkeys');
 
 const root = path.join(__dirname, '..');
 
@@ -31,6 +32,7 @@ function checkSyntax(relativePath) {
   'src/renderer/recorder/recorder.js',
   'scripts/cdp-test-utils.js',
   'scripts/cdp-recovery-smoke.js',
+  'scripts/cdp-hotkey-repeat-smoke.js',
   'scripts/cdp-snip-smoke.js',
   'scripts/cdp-video-smoke.js',
   'scripts/start-electron.js',
@@ -78,6 +80,25 @@ assert.deepStrictEqual(
   'snip crop mapping must handle negative multi-monitor coordinates',
 );
 
+assert.strictEqual(normalizeAccelerator('ctrl+shift+k'), 'CommandOrControl+Shift+K');
+assert.strictEqual(normalizeAccelerator(' CommandOrControl + Alt + F9 '), 'CommandOrControl+Alt+F9');
+assert.strictEqual(normalizeAccelerator('shift+control+down'), 'CommandOrControl+Shift+Down');
+assert.strictEqual(normalizeAccelerator('shift+K'), null, 'Shift alone must not be accepted as the only effective hotkey modifier');
+assert.strictEqual(normalizeAccelerator('K'), null, 'hotkeys must require a global modifier');
+assert.strictEqual(normalizeAccelerator('Ctrl+Shift+NotAKey'), null, 'unknown hotkey keys must be rejected');
+assert.strictEqual(normalizeAccelerator(''), '', 'empty hotkeys represent an intentionally removed assignment');
+assert.strictEqual(normalizeAccelerator(null), '', 'null hotkeys normalize to an empty assignment');
+const hotkeyDefaults = defaultHotkeyAssignments();
+assert.strictEqual(hotkeyDefaults.newRecording, 'CommandOrControl+Shift+R');
+assert.strictEqual(hotkeyDefaults.newSnip, 'CommandOrControl+Shift+S');
+assert.strictEqual(hotkeyDefaults.repeatLastCapture, 'CommandOrControl+Shift+X');
+assert.strictEqual(hotkeyDefaults.cancelSelection, '', 'cancel selection should be available but unassigned by default because overlays already support Esc');
+const mergedHotkeys = mergeHotkeyAssignments({ newSnip: 'ctrl+alt+j', repeatLastCapture: 'not valid' });
+assert.strictEqual(mergedHotkeys.newSnip, 'CommandOrControl+Alt+J');
+assert.strictEqual(mergedHotkeys.repeatLastCapture, hotkeyDefaults.repeatLastCapture, 'invalid persisted assignments must fall back to defaults');
+assert.strictEqual(findHotkeyConflict(mergedHotkeys, 'newRecording', 'ctrl+alt+j'), 'newSnip');
+assert.strictEqual(findHotkeyConflict(mergedHotkeys, 'newSnip', 'ctrl+alt+j'), null, 'an action must not conflict with itself');
+
 function makeWavPcm16(samples, sampleRate) {
   const buffer = Buffer.alloc(44 + samples.length * 2);
   buffer.write('RIFF', 0, 'ascii');
@@ -116,6 +137,9 @@ assert.ok(mainRenderer.includes('setHudState'), 'renderer does not synchronize a
 assert.ok(mainRenderer.includes('recoveryVisible'), 'renderer does not include recovery visibility in adaptive HUD sizing');
 assert.ok(mainRenderer.includes('getRecoveryState'), 'renderer does not load interrupted-recording state');
 assert.ok(mainRenderer.includes('vibecorder.settingsOpen'), 'capture settings expansion preference is missing');
+assert.ok(mainRenderer.includes('repeatLastCapture'), 'renderer repeat-last-capture flow is missing');
+assert.ok(mainRenderer.includes('hotkeyCaptureAction'), 'renderer hotkey capture editing flow is missing');
+assert.ok(mainRenderer.includes('setHotkeysSuspended'), 'renderer must suspend global hotkeys while editing shortcuts');
 
 const mainHtml = fs.readFileSync(path.join(root, 'src/renderer/main/index.html'), 'utf8');
 assert.ok(mainHtml.includes('id="new-snip"'), 'main UI is missing the New snip button');
@@ -126,6 +150,9 @@ assert.ok(mainHtml.includes('id="window-minimize"') && mainHtml.includes('id="wi
 assert.ok(mainHtml.includes('id="recovery-banner"'), 'main UI is missing the crash recovery banner');
 assert.ok(mainHtml.includes('id="recover-recording"') && mainHtml.includes('id="discard-recovery"'), 'main UI is missing recovery actions');
 assert.ok(mainHtml.includes("img-src 'self' file: blob: data:"), 'main UI CSP must allow local snip image previews');
+assert.ok(mainHtml.includes('id="repeat-last"'), 'main UI is missing repeat-last-capture');
+assert.ok(mainHtml.includes('id="hotkey-popover"'), 'main UI is missing the hotkey configuration popover');
+assert.ok(mainHtml.includes('id="reset-hotkeys"'), 'main UI is missing hotkey reset controls');
 const mainIds = [...mainHtml.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
 assert.strictEqual(new Set(mainIds).size, mainIds.length, 'main UI contains duplicate element IDs');
 
@@ -151,6 +178,12 @@ assert.ok(mainProcess.includes("ipcMain.handle('recovery:recover'"), 'main proce
 assert.ok(mainProcess.includes("ipcMain.handle('recovery:discard'"), 'main process recovery discard IPC is missing');
 assert.ok(mainProcess.includes('Recovered-Vibecorder'), 'recovered videos must use a distinct output filename');
 assert.ok(mainProcess.includes('setupRecovery'), 'adaptive HUD must reserve space for the recovery banner');
+assert.ok(mainProcess.includes('last-capture.json'), 'main process must persist the last capture region');
+assert.ok(mainProcess.includes('hotkeys.json'), 'main process must persist configurable hotkeys');
+assert.ok(mainProcess.includes('globalShortcut.register'), 'main process must register configurable global hotkeys');
+assert.ok(mainProcess.includes("ipcMain.handle('ui:repeat-last-capture'"), 'main process repeat capture IPC is missing');
+assert.ok(mainProcess.includes("ipcMain.handle('hotkeys:set'"), 'main process hotkey configuration IPC is missing');
+assert.ok(mainProcess.includes('performGlobalControlHotkey'), 'main process recording-control hotkey actions are missing');
 
 const overlayRenderer = fs.readFileSync(path.join(root, 'src/renderer/overlay/overlay.js'), 'utf8');
 assert.ok(overlayRenderer.includes("config.mode === 'snip'"), 'selection overlay must distinguish snip and recording instructions');
@@ -168,6 +201,8 @@ assert.ok(preloadMain.includes('copySnipImage'), 'main preload does not expose s
 assert.ok(preloadMain.includes('setHudState'), 'main preload does not expose adaptive HUD sizing');
 assert.ok(preloadMain.includes('minimizeWindow') && preloadMain.includes('closeWindow'), 'main preload does not expose frameless window controls');
 assert.ok(preloadMain.includes('getRecoveryState') && preloadMain.includes('recoverRecording') && preloadMain.includes('discardRecovery'), 'main preload does not expose crash recovery controls');
+assert.ok(preloadMain.includes('repeatLastCapture') && preloadMain.includes('getRepeatState'), 'main preload does not expose repeat-last-capture');
+assert.ok(preloadMain.includes('getHotkeyState') && preloadMain.includes('setHotkey') && preloadMain.includes('resetHotkeys'), 'main preload does not expose configurable hotkeys');
 
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 assert.strictEqual(packageJson.build.disableAsarIntegrity, true, 'Windows packaging must skip the ASAR integrity resource update that breaks the packaged renderer');

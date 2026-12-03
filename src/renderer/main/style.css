@@ -41,6 +41,7 @@ button:focus-visible, select:focus-visible, textarea:focus-visible, summary:focu
 .hidden { display: none !important; }
 
 .hud-shell {
+  position: relative;
   width: 100vw;
   height: 100vh;
   display: flex;
@@ -247,6 +248,140 @@ body.settings-open .capture-hero { height: 76px; }
 }
 .hero-copy strong { font-size: 12px; font-weight: 760; letter-spacing: 0.02em; line-height: 1.05; }
 .hero-copy small { color: rgba(255, 255, 255, 0.72); font-size: 9.3px; font-weight: 600; }
+
+.repeat-btn {
+  width: 100%;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary);
+  font-size: 10.8px;
+  font-weight: 680;
+  cursor: pointer;
+}
+
+.repeat-btn:hover:not(:disabled) { background: var(--bg-surface-hover); color: var(--text-primary); }
+.repeat-btn:disabled { opacity: .48; cursor: default; }
+.repeat-btn small { color: var(--text-faint); font-size: 9.5px; font-weight: 500; }
+.repeat-icon { font-size: 13px; line-height: 1; }
+
+.hotkey-popover {
+  position: absolute;
+  z-index: 30;
+  top: 43px;
+  left: 10px;
+  right: 10px;
+  max-height: calc(100vh - 72px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 12px;
+  background: rgba(16, 19, 28, .985);
+  box-shadow: 0 18px 42px rgba(0,0,0,.56);
+  overflow: hidden;
+}
+
+.hotkey-header {
+  flex: 0 0 34px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px 0 11px;
+  border-bottom: 1px solid rgba(255,255,255,.07);
+  font-size: 12px;
+}
+
+.hotkey-close {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 17px;
+  cursor: pointer;
+}
+.hotkey-close:hover { background: var(--bg-surface-hover); color: var(--text-primary); }
+
+.hotkey-list {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px;
+  scrollbar-width: thin;
+}
+
+.hotkey-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 108px 24px;
+  align-items: center;
+  gap: 5px;
+  padding: 5px;
+  border: 1px solid rgba(255,255,255,.065);
+  border-radius: 8px;
+  background: rgba(255,255,255,.032);
+}
+.hotkey-copy { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.hotkey-copy strong { font-size: 10.6px; line-height: 1.1; }
+.hotkey-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-faint); font-size: 8.9px; }
+.hotkey-copy small.error { color: #fca5a5; }
+.hotkey-key {
+  height: 25px;
+  border: 1px solid rgba(96,165,250,.22);
+  border-radius: 7px;
+  background: rgba(96,165,250,.09);
+  color: #bfdbfe;
+  font-size: 9.2px;
+  font-weight: 720;
+  cursor: pointer;
+}
+.hotkey-key.capturing { border-color: rgba(245,158,11,.55); color: #fde68a; background: rgba(245,158,11,.12); }
+.hotkey-clear {
+  width: 23px;
+  height: 23px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-faint);
+  cursor: pointer;
+  font-size: 13px;
+}
+.hotkey-clear:hover { color: #fca5a5; background: rgba(239,68,68,.11); }
+.hotkey-help {
+  margin: 0;
+  padding: 0 10px 7px;
+  color: var(--text-faint);
+  font-size: 9.1px;
+  line-height: 1.3;
+}
+.hotkey-footer {
+  flex: 0 0 34px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 9px;
+  border-top: 1px solid rgba(255,255,255,.06);
+}
+.hotkey-footer button {
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 9.7px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.hotkey-footer span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-faint); font-size: 9px; }
 
 .settings-toggle {
   width: 100%;

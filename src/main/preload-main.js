@@ -5,6 +5,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('vibecorder', {
   startNewRecording: (options) => ipcRenderer.invoke('ui:new-recording', options),
   startNewSnip: () => ipcRenderer.invoke('ui:new-snip'),
+  repeatLastCapture: (options) => ipcRenderer.invoke('ui:repeat-last-capture', options),
+  getRepeatState: () => ipcRenderer.invoke('capture:get-repeat-state'),
   setHudState: (state) => ipcRenderer.invoke('ui:set-hud-state', state),
   minimizeWindow: () => ipcRenderer.invoke('window:minimize'),
   closeWindow: () => ipcRenderer.invoke('window:close'),
@@ -18,6 +20,10 @@ contextBridge.exposeInMainWorld('vibecorder', {
   getRecoveryState: () => ipcRenderer.invoke('recovery:get-state'),
   recoverRecording: () => ipcRenderer.invoke('recovery:recover'),
   discardRecovery: () => ipcRenderer.invoke('recovery:discard'),
+  getHotkeyState: () => ipcRenderer.invoke('hotkeys:get-state'),
+  setHotkey: (action, accelerator) => ipcRenderer.invoke('hotkeys:set', action, accelerator),
+  resetHotkeys: () => ipcRenderer.invoke('hotkeys:reset'),
+  setHotkeysSuspended: (suspended) => ipcRenderer.invoke('hotkeys:set-suspended', suspended),
   transcribeWav: (audioBuffer) => ipcRenderer.invoke('dictation:transcribe', audioBuffer),
   retryTranscription: (wavPath) => ipcRenderer.invoke('dictation:retry', wavPath),
   onEvent: (callback) => {

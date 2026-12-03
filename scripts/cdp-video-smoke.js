@@ -140,6 +140,43 @@ async function main() {
       return text.includes('Windows desktop region') && text.includes(domState.path);
     }, 5000, 150);
 
+    const repeatState = await evaluate(mainConnection, 'window.vibecorder.getRepeatState()');
+    if (!repeatState.available || repeatState.type !== 'video') {
+      throw new Error(`Video repeat state was not exposed after recording: ${JSON.stringify(repeatState)}`);
+    }
+    if (repeatState.region.width !== width || repeatState.region.height !== height) {
+      throw new Error(`Video repeat geometry ${repeatState.region.width}x${repeatState.region.height} did not match the original selection ${width}x${height}`);
+    }
+
+    const repeatStart = await evaluate(mainConnection, `window.vibecorder.repeatLastCapture({ microphone: false, systemAudio: false, micDeviceId: '', fps: 20 })`, 20000);
+    if (!repeatStart.started || !repeatStart.repeated) throw new Error(`Repeat-last-capture did not start a repeated video: ${JSON.stringify(repeatStart)}`);
+    const repeatedControlTarget = await waitFor('repeated recording control window', async () => {
+      const targets = await listPageTargets();
+      return targets.find((target) => target.url.includes('/renderer/control/index.html')) || null;
+    }, 10000, 150);
+    const repeatedControlConnection = new WebSocketConnection(repeatedControlTarget.webSocketDebuggerUrl);
+    await repeatedControlConnection.connect();
+    await waitFor('repeated control window readiness', async () => evaluate(
+      repeatedControlConnection,
+      `document.readyState === 'complete' && !!document.getElementById('stop')`,
+    ));
+    await delay(1000);
+    await evaluate(repeatedControlConnection, `document.getElementById('stop').click(); true`);
+
+    const repeatedVideoState = await waitFor('repeated video review UI', async () => {
+      const state = await evaluate(mainConnection, `({
+        path: document.getElementById('video-path').textContent,
+        readyState: document.getElementById('preview').readyState,
+        hidden: document.getElementById('result-card').classList.contains('hidden'),
+        modeVideo: document.body.classList.contains('mode-video'),
+      })`);
+      return !state.hidden && state.modeVideo && state.path.endsWith('.mp4') && state.path !== domState.path ? state : null;
+    }, 20000, 250);
+    if (!fs.existsSync(repeatedVideoState.path) || fs.statSync(repeatedVideoState.path).size <= 0) {
+      throw new Error(`Repeated video file is missing or empty: ${repeatedVideoState.path}`);
+    }
+    repeatedControlConnection.close();
+
     console.log(JSON.stringify({
       ok: true,
       path: domState.path,
@@ -154,6 +191,13 @@ async function main() {
       },
       status: domState.status,
       promptStartsWith: domState.prompt.split('\n')[0],
+      repeatVideo: {
+        started: true,
+        sameGeometry: true,
+        path: repeatedVideoState.path,
+        bytes: fs.statSync(repeatedVideoState.path).size,
+        readyState: repeatedVideoState.readyState,
+      },
     }, null, 2));
   } finally {
     closeAllConnections();

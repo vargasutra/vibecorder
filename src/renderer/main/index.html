@@ -14,6 +14,9 @@
         <span>Vibecorder</span>
       </div>
       <div class="titlebar-actions">
+        <button id="hotkeys-button" class="titlebar-btn" type="button" title="Keyboard shortcuts" aria-label="Keyboard shortcuts">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"></rect><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M9 14h6"></path></svg>
+        </button>
         <button id="setup-button" class="titlebar-btn" type="button" title="Capture setup" aria-label="Capture setup">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg>
         </button>
@@ -44,15 +47,21 @@
             <span class="hero-icon" aria-hidden="true">
               <svg viewBox="0 0 40 40" width="29" height="29" fill="none"><rect x="4" y="4" width="32" height="32" rx="7" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3.5" stroke-linecap="round"></rect><rect x="11" y="15" width="12" height="10" rx="2" fill="currentColor"></rect><path d="M24 18.4 29 15.3v9.4l-5-3.1v-3.2Z" fill="currentColor"></path></svg>
             </span>
-            <span class="hero-copy"><strong>New recording</strong><small>Video region</small></span>
+            <span class="hero-copy"><strong>New recording</strong><small id="recording-hotkey-label">Video region</small></span>
           </button>
           <button type="button" id="new-snip" class="capture-hero snip-hero">
             <span class="hero-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.4"></circle><circle cx="6" cy="18" r="2.4"></circle><path d="M8.1 7.4 20 19M8.1 16.6 20 5"></path><path d="M14.2 12.2 12.9 13.5"></path></svg>
             </span>
-            <span class="hero-copy"><strong>New snip</strong><small>PNG screenshot</small></span>
+            <span class="hero-copy"><strong>New snip</strong><small id="snip-hotkey-label">PNG screenshot</small></span>
           </button>
         </div>
+
+        <button type="button" id="repeat-last" class="repeat-btn" disabled>
+          <span class="repeat-icon" aria-hidden="true">↻</span>
+          <span class="repeat-label">Repeat last capture</span>
+          <small id="repeat-detail">No previous capture</small>
+        </button>
 
         <button type="button" id="toggle-capture-settings" class="settings-toggle" aria-expanded="false">
           <span>Capture settings</span><span class="settings-chevron" aria-hidden="true">▾</span>
@@ -146,6 +155,19 @@
         </button>
       </section>
     </main>
+
+    <section id="hotkey-popover" class="hotkey-popover hidden" aria-label="Keyboard shortcuts">
+      <div class="hotkey-header">
+        <strong>Keyboard shortcuts</strong>
+        <button type="button" id="close-hotkeys" class="hotkey-close" aria-label="Close keyboard shortcuts">×</button>
+      </div>
+      <div id="hotkey-list" class="hotkey-list"></div>
+      <p class="hotkey-help">Click a shortcut, then press the new key combination. Backspace clears it. Global shortcuts are paused while this panel is open.</p>
+      <div class="hotkey-footer">
+        <button type="button" id="reset-hotkeys">Reset defaults</button>
+        <span id="hotkey-message"></span>
+      </div>
+    </section>
 
     <footer class="hud-footer">
       <span id="status-dot" class="status-dot idle" aria-hidden="true"></span>

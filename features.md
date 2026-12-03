@@ -10,6 +10,8 @@ This document describes the features currently implemented in Vibecorder.
 - Invisible Windows sizing borders are disabled so the compact HUD's real screen footprint matches its intended size.
 - Adaptive resizing keeps the HUD inside the visible monitor work area.
 - Capture-settings expansion preference is remembered locally.
+- Repeat last capture reuses the most recent successful video or snip rectangle without requiring the user to redraw it.
+- Repeat state survives application restart and is disabled with an explanatory label before the first capture.
 - Snipping Tool-style desktop region selection with a draggable rectangle.
 - Recording preview inside the application after video capture finalizes.
 - Screenshot preview inside the application after snip capture.
@@ -26,6 +28,9 @@ This document describes the features currently implemented in Vibecorder.
 - Rectangular snips currently must fit within one physical monitor; the boundary is validated explicitly instead of producing a corrupt image.
 - Windows display-scaling/DPI differences are accounted for when mapping screen coordinates to captured pixels.
 - Selection cancellation with **Esc** or right-click.
+- Configurable global hotkeys for recording, snipping, repeat-last-capture, pause/resume, stop, and selection cancellation.
+- Hotkeys can be captured interactively, cleared individually, reset to defaults, and persisted across restarts. Registration conflicts and duplicate assignments are reported instead of silently failing.
+- Global hotkeys are temporarily suspended while the shortcut editor is open so new combinations can be typed safely. Opening the editor temporarily expands the compact HUD for usable space.
 - Minimum selection-size validation prevents accidental tiny recordings.
 - Configurable capture frame rate: 15, 20, 24, or 30 fps, with 20 fps as the default.
 
@@ -117,12 +122,12 @@ This document describes the features currently implemented in Vibecorder.
 
 ## Windows packaging and verification
 
-- Windows NSIS installer output: `Vibecorder-Setup-0.4.0-x64.exe`.
-- Windows portable output: `Vibecorder-Portable-0.4.0-x64.exe`.
+- Windows NSIS installer output: `Vibecorder-Setup-0.5.0-x64.exe`.
+- Windows portable output: `Vibecorder-Portable-0.5.0-x64.exe`.
 - Installer and portable artifacts use distinct filenames.
 - Bundled `ffmpeg` is unpacked from the ASAR archive so the main process can execute it.
 - Smoke tests cover JavaScript syntax, required renderer files, geometry helpers, WAV decoding/resampling, bundled ffmpeg, ONNX Runtime presence, prompt disclaimers, snip UI/IPC wiring, and packaging regression settings.
-- Dependency-free Chrome DevTools Protocol validation scripts can drive real snip and video captures. The snip harness verifies the PNG file, preview, adaptive window sizes, automatic image copy, manual image copy, and prompt copy against the Windows clipboard. The video harness verifies MP4 creation, review-mode sizing, preview readiness, and prompt copy.
+- Dependency-free Chrome DevTools Protocol validation scripts can drive real snip and video captures. The snip harness verifies the PNG file, preview, adaptive window sizes, automatic image copy, manual image copy, and prompt copy against the Windows clipboard. The video harness verifies MP4 creation, review-mode sizing, preview readiness, prompt copy, and repeated video capture geometry. A hotkey/repeat harness verifies accelerator validation, duplicate rejection, shortcut editing, real operating-system global-hotkey delivery, cancellation, persistence-facing state, and repeated snip geometry.
 - The crash-recovery CDP harness starts a real recording, force-kills the application process tree, relaunches it, verifies the recovery banner and adaptive recovery window size, performs recovery, validates the recovered MP4 and prompt copy, and verifies confirmation-based discard behavior.
 - Windows packaging currently skips electron-builder's ASAR-integrity resource embedding because that step produced a packaged executable whose renderer crashed during validation.
 

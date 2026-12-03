@@ -48,15 +48,16 @@ The ffmpeg executable is configured to be unpacked from the ASAR archive so the 
 1. Open Vibecorder. The compact HUD starts as a small capture strip; expand **Capture settings** only when you need microphone, system-audio, or frame-rate options.
 2. Optionally expand **Capture settings** and enable microphone and/or system audio. These choices are independent of post-capture dictation.
 3. Choose a microphone and frame rate.
-4. Click **New recording** for video or **New snip** for a screenshot.
+4. Click **New recording** for video or **New snip** for a screenshot. After a successful capture, **Repeat last capture** can reuse the same capture type and rectangle without dragging again.
 5. Drag a rectangle over any part of a monitor. Press **Esc** or right-click to cancel. Cross-monitor rectangles are supported for video; snips currently must fit within one physical monitor.
-6. For video, use the small floating bar to **Pause**, **Resume**, or **Stop**. Drag the bar by its grip. The app positions/repositions it outside the selected rectangle where desktop space allows and marks it with Windows content protection so it is not included in the capture.
-7. For video, wait for MP4 finalization and preview the result in the compact video-review state. Vibecorder auto-saves a copy under `Videos\Vibecorder`. For a snip, preview the PNG in the compact snip-review state; Vibecorder auto-saves it under `Pictures\Vibecorder` and copies the image to the clipboard automatically.
-8. Use **Save as…** to choose a different location, **Open folder** to locate the capture, or **Copy image** to place a snip back on the clipboard.
-9. Click **Dictate** and speak. Click **Stop** when finished. The first transcription downloads the Whisper model, so it can take longer.
-10. Edit the transcribed text manually. If transcription fails, the WAV remains saved and **Retry transcription** is available.
-11. Optionally open **Preview final prompt**, review the generated text, and click **Copy Agent Prompt**.
-12. Paste the text into an agent chat. If the chat supports attachments, attach or paste the MP4/PNG separately. The prompt intentionally states that pasted text does **not** upload or transfer the capture by itself.
+6. Use the keyboard button in the title bar to configure global shortcuts. Defaults are Ctrl+Shift+R for recording, Ctrl+Shift+S for snips, Ctrl+Shift+X for repeat, Ctrl+Shift+P for pause/resume, and Ctrl+Shift+O for stop. Shortcuts can be changed, cleared individually, or reset to defaults; they are suspended while being edited.
+7. For video, use the small floating bar to **Pause**, **Resume**, or **Stop**. Drag the bar by its grip. The app positions/repositions it outside the selected rectangle where desktop space allows and marks it with Windows content protection so it is not included in the capture.
+8. For video, wait for MP4 finalization and preview the result in the compact video-review state. Vibecorder auto-saves a copy under `Videos\Vibecorder`. For a snip, preview the PNG in the compact snip-review state; Vibecorder auto-saves it under `Pictures\Vibecorder` and copies the image to the clipboard automatically.
+9. Use **Save as…** to choose a different location, **Open folder** to locate the capture, or **Copy image** to place a snip back on the clipboard.
+10. Click **Dictate** and speak. Click **Stop** when finished. The first transcription downloads the Whisper model, so it can take longer.
+11. Edit the transcribed text manually. If transcription fails, the WAV remains saved and **Retry transcription** is available.
+12. Optionally open **Preview final prompt**, review the generated text, and click **Copy Agent Prompt**.
+13. Paste the text into an agent chat. If the chat supports attachments, attach or paste the MP4/PNG separately. The prompt intentionally states that pasted text does **not** upload or transfer the capture by itself.
 
 ## Error-handling behavior
 
@@ -72,6 +73,8 @@ The ffmpeg executable is configured to be unpacked from the ASAR archive so the 
 - Automatic snip image clipboard failure does not delete the saved PNG; use **Copy image** to retry.
 
 ## Configuration
+
+Hotkey assignments and the most recent successful capture region are stored in the application-data directory and restored on the next launch.
 
 Set `VIBECORDER_WHISPER_MODEL` before starting the app to use another Transformers.js Whisper model, for example:
 

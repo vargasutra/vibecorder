@@ -5,6 +5,16 @@
   const elements = {
     newRecording: document.getElementById('new-recording'),
     newSnip: document.getElementById('new-snip'),
+    repeatLast: document.getElementById('repeat-last'),
+    repeatDetail: document.getElementById('repeat-detail'),
+    recordingHotkeyLabel: document.getElementById('recording-hotkey-label'),
+    snipHotkeyLabel: document.getElementById('snip-hotkey-label'),
+    hotkeysButton: document.getElementById('hotkeys-button'),
+    hotkeyPopover: document.getElementById('hotkey-popover'),
+    closeHotkeys: document.getElementById('close-hotkeys'),
+    hotkeyList: document.getElementById('hotkey-list'),
+    resetHotkeys: document.getElementById('reset-hotkeys'),
+    hotkeyMessage: document.getElementById('hotkey-message'),
     recordMic: document.getElementById('record-mic'),
     recordSystem: document.getElementById('record-system'),
     micSelect: document.getElementById('mic-select'),
@@ -61,6 +71,11 @@
   let recoveryState = null;
   let discardRecoveryArmed = false;
   let discardRecoveryResetTimer = null;
+  let repeatCaptureState = { available: false, type: null, region: null, updatedAt: null };
+  let captureActionsDisabled = false;
+  let hotkeyState = null;
+  let hotkeyCaptureAction = null;
+  let hotkeyPopoverOpen = false;
 
   function errorText(error) {
     if (!error) return 'Unknown error';
@@ -101,7 +116,7 @@
     elements.setupButton.title = setupTitle;
     elements.setupButton.setAttribute('aria-label', setupTitle);
     elements.footerHint.textContent = currentView === 'setup' ? 'Compact mode' : currentView === 'video' ? 'Video review' : 'Snip review';
-    api.setHudState({ view: currentView, settingsOpen: effectiveSettingsOpen, recoveryVisible }).catch(() => {});
+    api.setHudState({ view: currentView, settingsOpen: effectiveSettingsOpen, recoveryVisible, hotkeysOpen: hotkeyPopoverOpen }).catch(() => {});
   }
 
   function setView(view) {
@@ -272,12 +287,62 @@
   }
 
   function setCaptureButtonsDisabled(disabled) {
+    captureActionsDisabled = disabled;
     for (const button of [elements.newRecording, elements.newSnip, elements.reviewNewVideo, elements.reviewNewSnip]) {
       button.disabled = disabled;
+    }
+    updateRepeatButton();
+  }
+
+  function updateRepeatButton() {
+    const available = Boolean(repeatCaptureState && repeatCaptureState.available);
+    elements.repeatLast.disabled = captureActionsDisabled || !available;
+    if (!available) {
+      elements.repeatDetail.textContent = 'No previous capture';
+      elements.repeatLast.title = 'Record or snip a region first';
+      return;
+    }
+    const region = repeatCaptureState.region;
+    const typeLabel = repeatCaptureState.type === 'video' ? 'video' : 'snip';
+    elements.repeatDetail.textContent = region ? typeLabel + ' · ' + region.width + ' × ' + region.height : typeLabel;
+    elements.repeatLast.title = 'Repeat the last ' + typeLabel + ' capture region';
+  }
+
+  function updateRepeatState(payload) {
+    repeatCaptureState = payload && payload.available ? payload : { available: false, type: null, region: null, updatedAt: null };
+    updateRepeatButton();
+  }
+
+  async function repeatLastCapture() {
+    if (hotkeyPopoverOpen) closeHotkeyPopover();
+    if (!repeatCaptureState || !repeatCaptureState.available) {
+      setStatus('There is no previous capture region to repeat yet.', 'error');
+      return;
+    }
+    if (repeatCaptureState.type === 'video' && elements.recordMic.checked && !microphoneDevices.length) {
+      setStatus('No microphone is available. Uncheck microphone recording or connect a microphone first.', 'error');
+      return;
+    }
+
+    setCaptureButtonsDisabled(true);
+    setStatus(repeatCaptureState.type === 'video' ? 'Repeating the last video region…' : 'Repeating the last snip region…', 'busy');
+    try {
+      const result = await api.repeatLastCapture(recordingOptions());
+      if (repeatCaptureState.type === 'snip' && result.result) {
+        updateSnip(result.result);
+        setStatus('Repeated snip captured and copied to the clipboard. Saved PNG: ' + result.result.width + ' × ' + result.result.height + '.', 'ok');
+      } else {
+        setStatus('Recording started from the previous region. Use the floating controls to pause, resume, or stop.', 'busy');
+      }
+    } catch (error) {
+      setStatus('Could not repeat the last capture: ' + errorText(error), 'error');
+    } finally {
+      setCaptureButtonsDisabled(false);
     }
   }
 
   async function startNewRecording() {
+    if (hotkeyPopoverOpen) closeHotkeyPopover();
     if (elements.recordMic.checked && !microphoneDevices.length) {
       setStatus('No microphone is available. Uncheck microphone recording or connect a microphone first.', 'error');
       return;
@@ -300,6 +365,7 @@
   }
 
   async function startNewSnip() {
+    if (hotkeyPopoverOpen) closeHotkeyPopover();
     setCaptureButtonsDisabled(true);
     setStatus('Drag a rectangle over the desktop area to snip. Esc or right-click cancels.', 'busy');
     try {
@@ -444,6 +510,175 @@
     elements.promptPreview.value = buildPromptText();
   }
 
+  function formatAccelerator(accelerator) {
+    if (!accelerator) return 'Not assigned';
+    return accelerator.replace(/CommandOrControl/g, 'Ctrl');
+  }
+
+  function hotkeyDefinition(action) {
+    return hotkeyState && hotkeyState.actions
+      ? hotkeyState.actions.find((candidate) => candidate.action === action)
+      : null;
+  }
+
+  function updateHeroHotkeyLabels() {
+    const recording = hotkeyDefinition('newRecording');
+    const snip = hotkeyDefinition('newSnip');
+    elements.recordingHotkeyLabel.textContent = recording && recording.accelerator
+      ? formatAccelerator(recording.accelerator) + ' · Video region'
+      : 'Video region';
+    elements.snipHotkeyLabel.textContent = snip && snip.accelerator
+      ? formatAccelerator(snip.accelerator) + ' · PNG screenshot'
+      : 'PNG screenshot';
+  }
+
+  function setHotkeyMessage(message, isError = false) {
+    elements.hotkeyMessage.textContent = message || '';
+    elements.hotkeyMessage.style.color = isError ? '#fca5a5' : '';
+  }
+
+  function renderHotkeyList() {
+    elements.hotkeyList.textContent = '';
+    if (!hotkeyState || !hotkeyState.actions) return;
+    for (const action of hotkeyState.actions) {
+      const row = document.createElement('div');
+      row.className = 'hotkey-row';
+
+      const copy = document.createElement('div');
+      copy.className = 'hotkey-copy';
+      const title = document.createElement('strong');
+      title.textContent = action.label;
+      const detail = document.createElement('small');
+      if (action.error) {
+        detail.textContent = action.error;
+        detail.className = 'error';
+      } else {
+        detail.textContent = action.accelerator
+          ? action.description + (action.registered ? ' · active' : ' · unavailable')
+          : 'Not assigned';
+      }
+      copy.append(title, detail);
+
+      const keyButton = document.createElement('button');
+      keyButton.type = 'button';
+      keyButton.className = 'hotkey-key' + (hotkeyCaptureAction === action.action ? ' capturing' : '');
+      keyButton.textContent = hotkeyCaptureAction === action.action ? 'Press keys…' : formatAccelerator(action.accelerator);
+      keyButton.title = 'Click to change this shortcut';
+      keyButton.addEventListener('click', () => {
+        hotkeyCaptureAction = action.action;
+        setHotkeyMessage('Press a new shortcut for ' + action.label + '.');
+        renderHotkeyList();
+      });
+
+      const clearButton = document.createElement('button');
+      clearButton.type = 'button';
+      clearButton.className = 'hotkey-clear';
+      clearButton.textContent = '×';
+      clearButton.title = 'Clear this shortcut';
+      clearButton.addEventListener('click', () => saveHotkey(action.action, ''));
+
+      row.append(copy, keyButton, clearButton);
+      elements.hotkeyList.appendChild(row);
+    }
+  }
+
+  function updateHotkeyState(payload) {
+    hotkeyState = payload || null;
+    updateHeroHotkeyLabels();
+    if (hotkeyPopoverOpen) renderHotkeyList();
+  }
+
+  function keyNameFromEvent(event) {
+    const key = event.key;
+    if (/^[a-zA-Z0-9]$/.test(key)) return key.toUpperCase();
+    if (/^F(?:[1-9]|1[0-9]|2[0-4])$/.test(key)) return key.toUpperCase();
+    const named = {
+      ' ': 'Space', Spacebar: 'Space', Enter: 'Enter', Tab: 'Tab', Home: 'Home', End: 'End',
+      PageUp: 'PageUp', PageDown: 'PageDown', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right',
+    };
+    return named[key] || null;
+  }
+
+  function acceleratorFromEvent(event) {
+    const key = keyNameFromEvent(event);
+    if (!key) return null;
+    const parts = [];
+    if (event.ctrlKey || event.metaKey) parts.push('CommandOrControl');
+    if (event.altKey) parts.push('Alt');
+    if (event.shiftKey) parts.push('Shift');
+    if (!parts.some((part) => part !== 'Shift')) return null;
+    parts.push(key);
+    return parts.join('+');
+  }
+
+  async function saveHotkey(action, accelerator) {
+    try {
+      setHotkeyMessage('Saving shortcut…');
+      const payload = await api.setHotkey(action, accelerator);
+      hotkeyCaptureAction = null;
+      updateHotkeyState(payload);
+      setHotkeyMessage(accelerator ? 'Shortcut saved.' : 'Shortcut cleared.');
+    } catch (error) {
+      hotkeyCaptureAction = null;
+      renderHotkeyList();
+      setHotkeyMessage(errorText(error), true);
+    }
+  }
+
+  function handleHotkeyCaptureKeydown(event) {
+    if (!hotkeyCaptureAction) {
+      if (hotkeyPopoverOpen && event.key === 'Escape') closeHotkeyPopover();
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === 'Escape') {
+      hotkeyCaptureAction = null;
+      setHotkeyMessage('Shortcut editing canceled.');
+      renderHotkeyList();
+      return;
+    }
+    if (event.key === 'Backspace' || event.key === 'Delete') {
+      saveHotkey(hotkeyCaptureAction, '');
+      return;
+    }
+    if (['Control', 'Alt', 'Shift', 'Meta'].includes(event.key)) return;
+    const accelerator = acceleratorFromEvent(event);
+    if (!accelerator) {
+      setHotkeyMessage('Use Ctrl or Alt plus a letter, number, function key, or navigation key.', true);
+      return;
+    }
+    saveHotkey(hotkeyCaptureAction, accelerator);
+  }
+
+  async function openHotkeyPopover() {
+    hotkeyPopoverOpen = true;
+    syncHudState();
+    elements.hotkeyPopover.classList.remove('hidden');
+    renderHotkeyList();
+    try {
+      updateHotkeyState(await api.setHotkeysSuspended(true));
+    } catch (_error) {
+    }
+  }
+
+  async function closeHotkeyPopover() {
+    hotkeyPopoverOpen = false;
+    syncHudState();
+    hotkeyCaptureAction = null;
+    elements.hotkeyPopover.classList.add('hidden');
+    setHotkeyMessage('');
+    try {
+      updateHotkeyState(await api.setHotkeysSuspended(false));
+    } catch (_error) {
+    }
+  }
+
+  function toggleHotkeyPopover() {
+    if (hotkeyPopoverOpen) closeHotkeyPopover();
+    else openHotkeyPopover();
+  }
+
   function handleApplicationEvent(event) {
     const { name, data } = event;
     if (name === 'recording-started') {
@@ -465,6 +700,16 @@
       } else {
         setStatus('The recording was captured, but MP4 conversion failed. The original capture was preserved; retry conversion below.', 'error');
       }
+    } else if (name === 'hotkey-action') {
+      if (data.action === 'newRecording') startNewRecording();
+      else if (data.action === 'newSnip') startNewSnip();
+      else if (data.action === 'repeatLastCapture') repeatLastCapture();
+    } else if (name === 'hotkey-error') {
+      setStatus('Hotkey action failed: ' + (data.error || 'Unknown error'), 'error');
+    } else if (name === 'repeat-state') {
+      updateRepeatState(data);
+    } else if (name === 'hotkeys-state') {
+      updateHotkeyState(data);
     } else if (name === 'recovery-state') {
       updateRecoveryState(data);
     } else if (name === 'recovery-error') {
@@ -729,6 +974,18 @@
 
   elements.newRecording.addEventListener('click', startNewRecording);
   elements.newSnip.addEventListener('click', startNewSnip);
+  elements.repeatLast.addEventListener('click', repeatLastCapture);
+  elements.hotkeysButton.addEventListener('click', toggleHotkeyPopover);
+  elements.closeHotkeys.addEventListener('click', closeHotkeyPopover);
+  elements.resetHotkeys.addEventListener('click', async () => {
+    try {
+      updateHotkeyState(await api.resetHotkeys());
+      setHotkeyMessage('Default shortcuts restored.');
+    } catch (error) {
+      setHotkeyMessage(errorText(error), true);
+    }
+  });
+  document.addEventListener('keydown', handleHotkeyCaptureKeydown, true);
   elements.reviewNewVideo.addEventListener('click', startNewRecording);
   elements.reviewNewSnip.addEventListener('click', startNewSnip);
   elements.setupButton.addEventListener('click', () => {
@@ -766,6 +1023,8 @@
   api.getRecoveryState()
     .then(updateRecoveryState)
     .catch(() => syncHudState());
+  api.getRepeatState().then(updateRepeatState).catch(() => updateRepeatButton());
+  api.getHotkeyState().then(updateHotkeyState).catch(() => {});
   refreshMicrophones();
   updatePromptPreview();
 })();

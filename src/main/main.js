@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, screen, desktopCapturer, session, dialog, shell, clipboard, nativeImage, ClipboardItem } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, desktopCapturer, session, dialog, shell, clipboard, nativeImage, ClipboardItem, globalShortcut } = require('electron');
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
@@ -10,6 +10,7 @@ const { pathToFileURL } = require('url');
 const { createTranscriptionService } = require('./transcription');
 const { intersectRect, virtualBounds, displaysForRegion, regionEqualsIntersection, cropRectForRegion } = require('./geometry');
 const { inferCaptureExtension, removeRecoveryMetadata, scanRecoverySessions, writeRecoveryMetadata } = require('./recovery');
+const { HOTKEY_DEFINITIONS, defaultHotkeyAssignments, findHotkeyConflict, mergeHotkeyAssignments, normalizeAccelerator } = require('./hotkeys');
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
@@ -48,6 +49,10 @@ let tempRoot = null;
 let transcriptionService = null;
 let recoveryCandidates = [];
 let recoveryBusy = false;
+let lastCapture = null;
+let hotkeyAssignments = defaultHotkeyAssignments();
+let hotkeyRegistrationState = {};
+let hotkeysSuspended = false;
 
 function displayInfo(display) {
   return {
@@ -153,11 +158,12 @@ function resizeMainWindowForHudState(rawState) {
   const view = rawState && typeof rawState.view === 'string' ? rawState.view : 'setup';
   if (!['setup', 'video', 'snip'].includes(view)) return false;
   const settingsOpen = Boolean(rawState && rawState.settingsOpen);
+  const hotkeysOpen = Boolean(rawState && rawState.hotkeysOpen);
   const recoveryVisible = Boolean(rawState && rawState.recoveryVisible);
   let key = view;
   if (view === 'setup') {
-    if (settingsOpen && recoveryVisible) key = 'setupRecoveryExpanded';
-    else if (settingsOpen) key = 'setupExpanded';
+    if ((settingsOpen || hotkeysOpen) && recoveryVisible) key = 'setupRecoveryExpanded';
+    else if (settingsOpen || hotkeysOpen) key = 'setupExpanded';
     else if (recoveryVisible) key = 'setupRecovery';
   }
   const size = HUD_SIZES[key];
@@ -686,6 +692,171 @@ async function discardLatestCandidate() {
   return true;
 }
 
+async function readJsonFile(filePath, fallback = null) {
+  try {
+    return JSON.parse(await fsp.readFile(filePath, 'utf8'));
+  } catch (_error) {
+    return fallback;
+  }
+}
+
+async function writeJsonFile(filePath, value) {
+  const temporaryPath = filePath + '.tmp';
+  await fsp.writeFile(temporaryPath, JSON.stringify(value, null, 2) + '\n');
+  await fsp.rename(temporaryPath, filePath);
+}
+
+function repeatCapturePayload() {
+  return {
+    available: Boolean(lastCapture),
+    type: lastCapture ? lastCapture.type : null,
+    region: lastCapture ? lastCapture.region : null,
+    updatedAt: lastCapture ? lastCapture.updatedAt : null,
+  };
+}
+
+function broadcastRepeatCaptureState() {
+  sendToWindow(mainWindow, 'app-event', { name: 'repeat-state', data: repeatCapturePayload() });
+}
+
+async function setLastCapture(type, region) {
+  if (!['video', 'snip'].includes(type)) return;
+  const validRegion = validateRegion(region);
+  if (!validRegion) return;
+  lastCapture = { type, region: validRegion, updatedAt: new Date().toISOString() };
+  try {
+    await writeJsonFile(path.join(app.getPath('userData'), 'last-capture.json'), lastCapture);
+  } catch (_error) {
+  }
+  broadcastRepeatCaptureState();
+}
+
+async function loadLastCapture() {
+  const stored = await readJsonFile(path.join(app.getPath('userData'), 'last-capture.json'));
+  if (!stored || !['video', 'snip'].includes(stored.type)) return;
+  const region = validateRegion(stored.region);
+  if (!region) return;
+  lastCapture = { type: stored.type, region, updatedAt: stored.updatedAt || null };
+}
+
+function hotkeyStatePayload() {
+  return {
+    suspended: hotkeysSuspended,
+    actions: HOTKEY_DEFINITIONS.map((definition) => {
+      const registration = hotkeyRegistrationState[definition.action] || {};
+      return {
+        action: definition.action,
+        label: definition.label,
+        description: definition.description,
+        target: definition.target,
+        defaultAccelerator: definition.defaultAccelerator,
+        accelerator: hotkeyAssignments[definition.action] || '',
+        registered: Boolean(registration.registered),
+        error: registration.error || null,
+      };
+    }),
+  };
+}
+
+function broadcastHotkeyState() {
+  sendToWindow(mainWindow, 'app-event', { name: 'hotkeys-state', data: hotkeyStatePayload() });
+}
+
+async function saveHotkeyAssignments() {
+  await writeJsonFile(path.join(app.getPath('userData'), 'hotkeys.json'), hotkeyAssignments);
+}
+
+async function loadHotkeyAssignments() {
+  const stored = await readJsonFile(path.join(app.getPath('userData'), 'hotkeys.json'));
+  hotkeyAssignments = mergeHotkeyAssignments(stored);
+}
+
+function triggerHotkeyAction(action) {
+  const definition = HOTKEY_DEFINITIONS.find((candidate) => candidate.action === action);
+  if (!definition) return;
+  if (definition.target === 'renderer') {
+    sendToWindow(mainWindow, 'app-event', { name: 'hotkey-action', data: { action } });
+    return;
+  }
+  performGlobalControlHotkey(action).catch((error) => {
+    broadcastEvent('hotkey-error', { action, error: serializeError(error) });
+  });
+}
+
+function registerGlobalHotkeys() {
+  globalShortcut.unregisterAll();
+  hotkeyRegistrationState = {};
+  const seen = new Map();
+  for (const definition of HOTKEY_DEFINITIONS) {
+    const accelerator = hotkeyAssignments[definition.action] || '';
+    const state = { registered: false, error: null };
+    hotkeyRegistrationState[definition.action] = state;
+    if (!accelerator || hotkeysSuspended) continue;
+    if (seen.has(accelerator)) {
+      state.error = 'This shortcut is assigned more than once.';
+      continue;
+    }
+    seen.set(accelerator, definition.action);
+    try {
+      state.registered = globalShortcut.register(accelerator, () => triggerHotkeyAction(definition.action));
+      if (!state.registered) state.error = 'Windows or another application is already using this shortcut.';
+    } catch (error) {
+      state.error = serializeError(error);
+    }
+  }
+}
+
+async function updateHotkeyAssignment(action, rawAccelerator) {
+  const definition = HOTKEY_DEFINITIONS.find((candidate) => candidate.action === action);
+  if (!definition) throw new Error('Unknown hotkey action.');
+  const accelerator = normalizeAccelerator(rawAccelerator);
+  if (accelerator == null) throw new Error('Use a modifier such as Ctrl or Alt plus a letter, number, function key, or named key.');
+  const conflict = accelerator ? findHotkeyConflict(hotkeyAssignments, action, accelerator) : null;
+  if (conflict) {
+    const conflictDefinition = HOTKEY_DEFINITIONS.find((candidate) => candidate.action === conflict);
+    throw new Error('That shortcut is already assigned to ' + (conflictDefinition ? conflictDefinition.label : 'another action') + '.');
+  }
+  hotkeyAssignments[action] = accelerator;
+  await saveHotkeyAssignments();
+  registerGlobalHotkeys();
+  broadcastHotkeyState();
+  return hotkeyStatePayload();
+}
+
+async function resetHotkeyAssignments() {
+  hotkeyAssignments = defaultHotkeyAssignments();
+  await saveHotkeyAssignments();
+  registerGlobalHotkeys();
+  broadcastHotkeyState();
+  return hotkeyStatePayload();
+}
+
+async function setHotkeysSuspended(suspended) {
+  hotkeysSuspended = Boolean(suspended);
+  registerGlobalHotkeys();
+  broadcastHotkeyState();
+  return hotkeyStatePayload();
+}
+
+function cancelActiveSelection() {
+  if (!activeSelection) return false;
+  activeSelection.finish(null);
+  showMainWindow();
+  return true;
+}
+
+async function performGlobalControlHotkey(action) {
+  if (action === 'pauseResumeRecording') {
+    if (!activeSession) return false;
+    if (activeSession.state === 'recording') return performControlAction('pause');
+    if (activeSession.state === 'paused') return performControlAction('resume');
+    return false;
+  }
+  if (action === 'stopRecording') return performControlAction('stop');
+  if (action === 'cancelSelection') return cancelActiveSelection();
+  return false;
+}
+
 function getVideoDirectory() {
   try {
     return path.join(app.getPath('videos'), 'Vibecorder');
@@ -803,6 +974,7 @@ async function captureRectangularSnip(region) {
     copyError = serializeError(error);
   }
 
+  await setLastCapture('snip', region);
   activeSnip = {
     id: crypto.randomUUID(),
     filePath,
@@ -814,6 +986,40 @@ async function captureRectangularSnip(region) {
     copyError,
   };
   return snipPayload(activeSnip);
+}
+
+async function repeatLastCapture(rawOptions = {}) {
+  if (!lastCapture) throw new Error('There is no previous capture region to repeat.');
+  if (activeSelection) throw new Error('Finish or cancel the current screen selection first.');
+  if (activeSession && ['recording', 'paused', 'stopping', 'finalizing'].includes(activeSession.state)) {
+    throw new Error('Finish the current recording before repeating a capture.');
+  }
+
+  const snapshot = {
+    type: lastCapture.type,
+    region: { ...lastCapture.region },
+  };
+  const affectedEntries = displaysForRegion(snapshot.region, getDisplays());
+  if (!affectedEntries.length) {
+    throw new Error('The previous capture region no longer intersects an available display.');
+  }
+
+  hideMainWindow();
+  try {
+    if (snapshot.type === 'video') {
+      const result = await startRecording(snapshot.region, rawOptions || {});
+      return { cancelled: false, started: true, repeated: true, result };
+    }
+
+    await delay(SNIP_CAPTURE_SETTLE_MS);
+    const result = await captureRectangularSnip(snapshot.region);
+    showMainWindow();
+    broadcastEvent('snip-ready', result);
+    return { cancelled: false, captured: true, repeated: true, result };
+  } catch (error) {
+    showMainWindow();
+    throw error;
+  }
 }
 
 async function promoteMp4(session) {
@@ -965,6 +1171,7 @@ async function startRecording(region, rawOptions = {}) {
     sessionState.mimeType = result.mimeType;
     sessionState.captureExtension = result.extension || null;
     await persistRecoveryMetadata(sessionState);
+    await setLastCapture('video', region);
     createControlWindow(sessionState);
     broadcastEvent('recording-started', {
       sessionId: id,
@@ -1051,6 +1258,27 @@ function configureCapturePipeline() {
   }, { useSystemPicker: false });
 }
 
+async function performControlAction(action) {
+  if (!activeSession) return false;
+  if (action === 'pause') {
+    const result = await sendRecorderCommand('pause', { sessionId: activeSession.id }, 10000);
+    activeSession.state = 'paused';
+    broadcastEvent('recording-progress', { sessionId: activeSession.id, ...result, state: 'paused' });
+    return true;
+  }
+  if (action === 'resume') {
+    const result = await sendRecorderCommand('resume', { sessionId: activeSession.id }, 10000);
+    activeSession.state = 'recording';
+    broadcastEvent('recording-progress', { sessionId: activeSession.id, ...result, state: 'recording' });
+    return true;
+  }
+  if (action === 'stop') {
+    await stopActiveRecording();
+    return true;
+  }
+  return false;
+}
+
 function registerIpcHandlers() {
   ipcMain.handle('ui:set-hud-state', (event, payload) => {
     if (!isMainWindowSender(event)) return false;
@@ -1063,6 +1291,36 @@ function registerIpcHandlers() {
 
   ipcMain.handle('window:close', (event) => {
     if (isMainWindowSender(event)) mainWindow.close();
+  });
+
+  ipcMain.handle('capture:get-repeat-state', (event) => {
+    if (!isMainWindowSender(event)) return { available: false, type: null, region: null, updatedAt: null };
+    return repeatCapturePayload();
+  });
+
+  ipcMain.handle('ui:repeat-last-capture', async (event, options) => {
+    if (!isMainWindowSender(event)) throw new Error('Repeat capture can only be controlled from the Vibecorder window.');
+    return repeatLastCapture(options || {});
+  });
+
+  ipcMain.handle('hotkeys:get-state', (event) => {
+    if (!isMainWindowSender(event)) return { suspended: false, actions: [] };
+    return hotkeyStatePayload();
+  });
+
+  ipcMain.handle('hotkeys:set', async (event, action, accelerator) => {
+    if (!isMainWindowSender(event)) throw new Error('Hotkeys can only be configured from the Vibecorder window.');
+    return updateHotkeyAssignment(action, accelerator);
+  });
+
+  ipcMain.handle('hotkeys:reset', async (event) => {
+    if (!isMainWindowSender(event)) throw new Error('Hotkeys can only be configured from the Vibecorder window.');
+    return resetHotkeyAssignments();
+  });
+
+  ipcMain.handle('hotkeys:set-suspended', async (event, suspended) => {
+    if (!isMainWindowSender(event)) throw new Error('Hotkeys can only be configured from the Vibecorder window.');
+    return setHotkeysSuspended(suspended);
   });
 
   ipcMain.handle('recovery:get-state', (event) => {
@@ -1144,6 +1402,10 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('ui:new-snip', async () => {
+    if (activeSession && ['recording', 'paused', 'stopping', 'finalizing'].includes(activeSession.state)) {
+      throw new Error('Finish the current recording before capturing a snip.');
+    }
+
     let region = null;
     try {
       region = await selectRegionOnScreen('snip');
@@ -1171,17 +1433,7 @@ function registerIpcHandlers() {
   ipcMain.on('control-action', async (_event, action) => {
     if (!activeSession) return;
     try {
-      if (action === 'pause') {
-        const result = await sendRecorderCommand('pause', { sessionId: activeSession.id }, 10000);
-        activeSession.state = 'paused';
-        broadcastEvent('recording-progress', { sessionId: activeSession.id, ...result, state: 'paused' });
-      } else if (action === 'resume') {
-        const result = await sendRecorderCommand('resume', { sessionId: activeSession.id }, 10000);
-        activeSession.state = 'recording';
-        broadcastEvent('recording-progress', { sessionId: activeSession.id, ...result, state: 'recording' });
-      } else if (action === 'stop') {
-        await stopActiveRecording();
-      }
+      await performControlAction(action);
     } catch (error) {
       broadcastEvent('recording-error', { sessionId: activeSession.id, error: serializeError(error) });
     }
@@ -1360,6 +1612,10 @@ function configureAppLifecycle() {
     if (process.platform !== 'darwin') app.quit();
   });
 
+  app.on('will-quit', () => {
+    globalShortcut.unregisterAll();
+  });
+
   app.on('activate', () => {
     if (!mainWindow) createMainWindow();
   });
@@ -1380,11 +1636,14 @@ async function initialize() {
     modelName: process.env.VIBECORDER_WHISPER_MODEL || 'Xenova/whisper-tiny.en',
   });
   await refreshRecoveryCandidates(false);
+  await loadLastCapture();
+  await loadHotkeyAssignments();
 
   configureCapturePipeline();
   registerIpcHandlers();
   configureAppLifecycle();
   createMainWindow();
+  registerGlobalHotkeys();
 }
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
