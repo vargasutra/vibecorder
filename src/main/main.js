@@ -9,6 +9,7 @@ const { spawn } = require('child_process');
 const { pathToFileURL } = require('url');
 const { createTranscriptionService } = require('./transcription');
 const { intersectRect, virtualBounds, displaysForRegion, regionEqualsIntersection, cropRectForRegion } = require('./geometry');
+const { inferCaptureExtension, removeRecoveryMetadata, scanRecoverySessions, writeRecoveryMetadata } = require('./recovery');
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
@@ -19,6 +20,8 @@ const HUD_WIDTH = 380;
 const HUD_SIZES = {
   setup: { width: HUD_WIDTH, height: 240 },
   setupExpanded: { width: HUD_WIDTH, height: 440 },
+  setupRecovery: { width: HUD_WIDTH, height: 304 },
+  setupRecoveryExpanded: { width: HUD_WIDTH, height: 504 },
   video: { width: HUD_WIDTH, height: 512 },
   snip: { width: HUD_WIDTH, height: 560 },
 };
@@ -43,6 +46,8 @@ const captureRequests = [];
 
 let tempRoot = null;
 let transcriptionService = null;
+let recoveryCandidates = [];
+let recoveryBusy = false;
 
 function displayInfo(display) {
   return {
@@ -92,9 +97,11 @@ function serializeError(error) {
 }
 
 function createMainWindow() {
+  const initialSize = recoveryCandidates.length ? HUD_SIZES.setupRecovery : HUD_SIZES.setup;
+  currentHudSizeKey = recoveryCandidates.length ? 'setupRecovery' : 'setup';
   mainWindow = new BrowserWindow({
-    width: HUD_SIZES.setup.width,
-    height: HUD_SIZES.setup.height,
+    width: initialSize.width,
+    height: initialSize.height,
     useContentSize: true,
     resizable: false,
     maximizable: false,
@@ -146,7 +153,13 @@ function resizeMainWindowForHudState(rawState) {
   const view = rawState && typeof rawState.view === 'string' ? rawState.view : 'setup';
   if (!['setup', 'video', 'snip'].includes(view)) return false;
   const settingsOpen = Boolean(rawState && rawState.settingsOpen);
-  const key = view === 'setup' && settingsOpen ? 'setupExpanded' : view;
+  const recoveryVisible = Boolean(rawState && rawState.recoveryVisible);
+  let key = view;
+  if (view === 'setup') {
+    if (settingsOpen && recoveryVisible) key = 'setupRecoveryExpanded';
+    else if (settingsOpen) key = 'setupExpanded';
+    else if (recoveryVisible) key = 'setupRecovery';
+  }
   const size = HUD_SIZES[key];
   if (!size) return false;
 
@@ -444,15 +457,13 @@ function uniqueFilePath(directory, baseName, extension) {
   return candidate;
 }
 
-function endWriteStream(stream) {
-  return new Promise((resolve, reject) => {
-    if (!stream || stream.destroyed) {
-      resolve();
-      return;
-    }
-    stream.once('error', reject);
-    stream.end(() => resolve());
-  });
+function closeCaptureFile(sessionState) {
+  if (!sessionState || sessionState.fileDescriptor == null) return;
+  try {
+    fs.closeSync(sessionState.fileDescriptor);
+  } finally {
+    sessionState.fileDescriptor = null;
+  }
 }
 
 async function waitForExpectedBytes(session, expectedBytes, timeoutMs = 5000) {
@@ -504,6 +515,175 @@ async function convertCaptureToMp4(inputPath, outputPath) {
     '-movflags', '+faststart',
     outputPath,
   ]);
+}
+
+async function recoverCaptureToMp4(inputPath, outputPath) {
+  await runFfmpeg([
+    '-hide_banner',
+    '-y',
+    '-max_error_rate', '1',
+    '-err_detect', 'ignore_err',
+    '-fflags', '+genpts+igndts',
+    '-i', inputPath,
+    '-map', '0:v:0?',
+    '-map', '0:a:0?',
+    '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2',
+    '-c:v', 'libx264',
+    '-preset', 'veryfast',
+    '-crf', '21',
+    '-pix_fmt', 'yuv420p',
+    '-c:a', 'aac',
+    '-b:a', '160k',
+    '-movflags', '+faststart',
+    outputPath,
+  ]);
+}
+
+async function persistRecoveryMetadata(sessionState) {
+  try {
+    await writeRecoveryMetadata(sessionState);
+  } catch (_error) {
+  }
+}
+
+function recoveryStatePayload() {
+  const candidate = recoveryCandidates[0] || null;
+  return {
+    count: recoveryCandidates.length,
+    busy: recoveryBusy,
+    candidate: candidate ? {
+      sessionId: candidate.sessionId,
+      state: candidate.state,
+      createdAt: candidate.createdAt,
+      updatedAt: candidate.updatedAt,
+      bytes: candidate.bytes,
+      mimeType: candidate.mimeType,
+      captureExtension: candidate.captureExtension,
+      durationMs: candidate.durationMs,
+    } : null,
+  };
+}
+
+function broadcastRecoveryState() {
+  sendToWindow(mainWindow, 'app-event', { name: 'recovery-state', data: recoveryStatePayload() });
+}
+
+async function refreshRecoveryCandidates(broadcast = false) {
+  recoveryCandidates = await scanRecoverySessions(tempRoot);
+  if (broadcast) broadcastRecoveryState();
+  return recoveryCandidates;
+}
+
+async function promoteRecoveredMp4(sessionState) {
+  if (!sessionState.mp4Path || !fs.existsSync(sessionState.mp4Path) || fs.statSync(sessionState.mp4Path).size === 0) {
+    throw new Error('Recovery did not produce a usable MP4 file.');
+  }
+  const videosDirectory = await ensureDirectory(getVideoDirectory());
+  const targetPath = uniqueFilePath(videosDirectory, `Recovered-Vibecorder ${makeTimestamp(sessionState.createdAt)}`, '.mp4');
+  await fsp.copyFile(sessionState.mp4Path, targetPath);
+  sessionState.finalPath = targetPath;
+  sessionState.autoSaved = true;
+  sessionState.autoSaveError = null;
+}
+
+function recoveryCaptureSource(candidate) {
+  if (candidate.capturePath && candidate.captureBytes > 0) return candidate.capturePath;
+  if (candidate.partPath && candidate.partBytes > 0) return candidate.partPath;
+  return null;
+}
+
+async function buildRecoveredSession(candidate) {
+  const createdAt = candidate.createdAt && !Number.isNaN(Date.parse(candidate.createdAt))
+    ? new Date(candidate.createdAt)
+    : new Date();
+  const captureSource = recoveryCaptureSource(candidate);
+  const mp4Path = path.join(candidate.directory, 'recording.mp4');
+
+  if (captureSource) {
+    await recoverCaptureToMp4(captureSource, mp4Path);
+  } else if (!candidate.mp4Path || candidate.mp4Bytes <= 0) {
+    throw new Error('The interrupted recording does not contain recoverable video data.');
+  }
+
+  if (!fs.existsSync(mp4Path) || fs.statSync(mp4Path).size === 0) {
+    throw new Error('The interrupted recording could not be converted into a usable MP4.');
+  }
+
+  const captureExtension = candidate.captureExtension || (captureSource ? await inferCaptureExtension(captureSource) : '.mp4');
+  const sessionState = {
+    id: candidate.sessionId,
+    directory: candidate.directory,
+    partPath: candidate.partPath,
+    fileDescriptor: null,
+    bytesWritten: candidate.bytesWritten || candidate.bytes || 0,
+    region: candidate.region || { x: 0, y: 0, width: 0, height: 0 },
+    displays: [],
+    affectedDisplays: [],
+    options: candidate.options || {},
+    state: 'ready',
+    createdAt,
+    capturePath: captureSource || candidate.capturePath || candidate.partPath,
+    captureExtension,
+    mp4Path,
+    finalPath: null,
+    autoSaved: false,
+    autoSaveError: null,
+    conversionError: null,
+    converted: Boolean(captureSource),
+    recovered: true,
+    mimeType: candidate.mimeType,
+    stopResult: {
+      durationMs: candidate.durationMs || 0,
+      mimeType: candidate.mimeType,
+      warnings: ['This video was recovered from an interrupted recording. The end of the original recording may be missing.'],
+    },
+    finishedAt: new Date(),
+  };
+
+  await promoteRecoveredMp4(sessionState);
+  return sessionState;
+}
+
+async function recoverLatestCandidate() {
+  if (recoveryBusy) throw new Error('Recovery is already in progress.');
+  if (activeSession && ['recording', 'paused', 'stopping', 'finalizing'].includes(activeSession.state)) {
+    throw new Error('Finish the active recording before recovering an older one.');
+  }
+  const candidate = recoveryCandidates[0];
+  if (!candidate) throw new Error('There is no interrupted recording to recover.');
+
+  recoveryBusy = true;
+  broadcastRecoveryState();
+  try {
+    const recoveredSession = await buildRecoveredSession(candidate);
+    activeSession = recoveredSession;
+    await removeRecoveryMetadata(candidate.directory);
+    recoveryCandidates = recoveryCandidates.filter((entry) => entry.directory !== candidate.directory);
+    const payload = { ...sessionPayload(recoveredSession), recovered: true };
+    broadcastEvent('recording-ready', payload);
+    broadcastRecoveryState();
+    return payload;
+  } catch (error) {
+    broadcastEvent('recovery-error', {
+      sessionId: candidate.sessionId,
+      error: serializeError(error),
+    });
+    broadcastRecoveryState();
+    throw error;
+  } finally {
+    recoveryBusy = false;
+    broadcastRecoveryState();
+  }
+}
+
+async function discardLatestCandidate() {
+  if (recoveryBusy) throw new Error('Wait for the current recovery attempt to finish.');
+  const candidate = recoveryCandidates[0];
+  if (!candidate) throw new Error('There is no interrupted recording to discard.');
+  await fsp.rm(candidate.directory, { recursive: true, force: true });
+  recoveryCandidates = recoveryCandidates.filter((entry) => entry.directory !== candidate.directory);
+  broadcastRecoveryState();
+  return true;
 }
 
 function getVideoDirectory() {
@@ -655,11 +835,11 @@ async function promoteMp4(session) {
 async function finalizeStoppedSession(session, stopResult) {
   session.state = 'finalizing';
   session.stopResult = stopResult;
+  await persistRecoveryMetadata(session);
   broadcastEvent('recording-finalizing', { sessionId: session.id });
 
   await waitForExpectedBytes(session, stopResult.byteCount || 0);
-  await endWriteStream(session.writeStream);
-  session.writeStream = null;
+  closeCaptureFile(session);
 
   if (!fs.existsSync(session.partPath) || fs.statSync(session.partPath).size === 0) {
     throw new Error('The recorder did not produce any video data.');
@@ -671,6 +851,7 @@ async function finalizeStoppedSession(session, stopResult) {
   if (session.partPath !== session.capturePath) {
     await fsp.rename(session.partPath, session.capturePath);
   }
+  await persistRecoveryMetadata(session);
 
   session.mp4Path = path.join(session.directory, 'recording.mp4');
   if (extension.toLowerCase() === '.mp4') {
@@ -692,6 +873,8 @@ async function finalizeStoppedSession(session, stopResult) {
   if (session.mp4Path) await promoteMp4(session);
   session.state = 'ready';
   session.finishedAt = new Date();
+  if (session.mp4Path && session.autoSaved) await removeRecoveryMetadata(session.directory);
+  else await persistRecoveryMetadata(session);
   closeControlWindow();
   showMainWindow();
 
@@ -714,6 +897,7 @@ function sessionPayload(session) {
     autoSaveError: session.autoSaveError || null,
     converted: Boolean(session.converted),
     conversionError: session.conversionError || null,
+    recovered: Boolean(session.recovered),
     durationMs: session.stopResult ? session.stopResult.durationMs : 0,
     mimeType: session.stopResult ? session.stopResult.mimeType : null,
     warnings: session.stopResult ? session.stopResult.warnings || [] : [],
@@ -740,7 +924,7 @@ async function startRecording(region, rawOptions = {}) {
     id,
     directory,
     partPath: path.join(directory, 'capture.part'),
-    writeStream: null,
+    fileDescriptor: null,
     bytesWritten: 0,
     region,
     displays,
@@ -764,8 +948,9 @@ async function startRecording(region, rawOptions = {}) {
     autoSaveError: null,
     conversionError: null,
   };
-  sessionState.writeStream = fs.createWriteStream(sessionState.partPath, { flags: 'w' });
+  sessionState.fileDescriptor = fs.openSync(sessionState.partPath, 'w');
   activeSession = sessionState;
+  await persistRecoveryMetadata(sessionState);
 
   try {
     await ensureRecorderWindow();
@@ -778,6 +963,8 @@ async function startRecording(region, rawOptions = {}) {
 
     sessionState.state = 'recording';
     sessionState.mimeType = result.mimeType;
+    sessionState.captureExtension = result.extension || null;
+    await persistRecoveryMetadata(sessionState);
     createControlWindow(sessionState);
     broadcastEvent('recording-started', {
       sessionId: id,
@@ -789,8 +976,9 @@ async function startRecording(region, rawOptions = {}) {
     return result;
   } catch (error) {
     sessionState.state = 'error';
+    await persistRecoveryMetadata(sessionState);
     try {
-      await endWriteStream(sessionState.writeStream);
+      closeCaptureFile(sessionState);
     } catch (_streamError) {
       // Preserve the original startup error.
     }
@@ -806,6 +994,7 @@ async function stopActiveRecording() {
   stoppingSession = true;
   const sessionToStop = activeSession;
   sessionToStop.state = 'stopping';
+  await persistRecoveryMetadata(sessionToStop);
   broadcastEvent('recording-stopping', { sessionId: sessionToStop.id, state: 'stopping' });
 
   try {
@@ -813,6 +1002,7 @@ async function stopActiveRecording() {
     return await finalizeStoppedSession(sessionToStop, result);
   } catch (error) {
     sessionToStop.state = 'error';
+    await persistRecoveryMetadata(sessionToStop);
     closeControlWindow();
     showMainWindow();
     broadcastEvent('recording-error', {
@@ -873,6 +1063,21 @@ function registerIpcHandlers() {
 
   ipcMain.handle('window:close', (event) => {
     if (isMainWindowSender(event)) mainWindow.close();
+  });
+
+  ipcMain.handle('recovery:get-state', (event) => {
+    if (!isMainWindowSender(event)) return { count: 0, busy: false, candidate: null };
+    return recoveryStatePayload();
+  });
+
+  ipcMain.handle('recovery:recover', async (event) => {
+    if (!isMainWindowSender(event)) throw new Error('Recovery can only be controlled from the Vibecorder window.');
+    return recoverLatestCandidate();
+  });
+
+  ipcMain.handle('recovery:discard', async (event) => {
+    if (!isMainWindowSender(event)) throw new Error('Recovery can only be controlled from the Vibecorder window.');
+    return discardLatestCandidate();
   });
 
   ipcMain.handle('selection:get-config', (event) => {
@@ -992,10 +1197,21 @@ function registerIpcHandlers() {
   });
 
   ipcMain.on('recorder-file-chunk', (_event, message) => {
-    if (!activeSession || !message || message.sessionId !== activeSession.id || !activeSession.writeStream) return;
+    if (!activeSession || !message || message.sessionId !== activeSession.id || activeSession.fileDescriptor == null) return;
     const buffer = Buffer.from(message.buffer);
-    activeSession.bytesWritten += buffer.length;
-    activeSession.writeStream.write(buffer);
+    try {
+      let offset = 0;
+      while (offset < buffer.length) {
+        offset += fs.writeSync(activeSession.fileDescriptor, buffer, offset, buffer.length - offset);
+      }
+      fs.fsyncSync(activeSession.fileDescriptor);
+      activeSession.bytesWritten += buffer.length;
+    } catch (error) {
+      broadcastEvent('recording-warning', {
+        sessionId: activeSession.id,
+        warning: `A recording chunk could not be written to disk: ${serializeError(error)}`,
+      });
+    }
   });
 
   ipcMain.on('recorder-event', (_event, message) => {
@@ -1029,6 +1245,7 @@ function registerIpcHandlers() {
     activeSession.finalPath = targetPath;
     activeSession.autoSaved = true;
     activeSession.autoSaveError = null;
+    await removeRecoveryMetadata(activeSession.directory);
     const payload = sessionPayload(activeSession);
     broadcastEvent('video-saved', payload);
     return { cancelled: false, ...payload };
@@ -1050,12 +1267,15 @@ function registerIpcHandlers() {
       activeSession.converted = true;
       activeSession.conversionError = null;
       await promoteMp4(activeSession);
+      if (activeSession.autoSaved) await removeRecoveryMetadata(activeSession.directory);
+      else await persistRecoveryMetadata(activeSession);
       const payload = sessionPayload(activeSession);
       broadcastEvent('recording-ready', payload);
       return payload;
     } catch (error) {
       activeSession.mp4Path = null;
       activeSession.conversionError = serializeError(error);
+      await persistRecoveryMetadata(activeSession);
       throw error;
     }
   });
@@ -1159,6 +1379,7 @@ async function initialize() {
     cacheDir: path.join(app.getPath('userData'), 'whisper-models'),
     modelName: process.env.VIBECORDER_WHISPER_MODEL || 'Xenova/whisper-tiny.en',
   });
+  await refreshRecoveryCandidates(false);
 
   configureCapturePipeline();
   registerIpcHandlers();

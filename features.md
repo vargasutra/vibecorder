@@ -49,9 +49,10 @@ This document describes the features currently implemented in Vibecorder.
 
 ## Video encoding and file handling
 
-- Direct MP4 recording when the Chromium `MediaRecorder` implementation supports a suitable MP4/H.264 format.
-- WebM capture with automatic H.264/AAC MP4 conversion through bundled `ffmpeg` when direct MP4 is unavailable.
-- Recording chunks are streamed continuously to disk instead of being held only in memory.
+- Streamable WebM capture is preferred so incomplete recordings retain usable incremental data after a crash.
+- MP4 capture remains a fallback when WebM capture is unavailable.
+- Normal captures are automatically converted to final H.264/AAC MP4 files through bundled `ffmpeg`.
+- Recording chunks are written continuously to disk instead of being held only in memory, with each chunk explicitly flushed for crash durability.
 - Temporary capture files are retained when conversion or automatic saving fails.
 - Retry action is available for failed MP4 conversion.
 - Odd-sized captures are normalized to even dimensions during MP4 conversion for codec compatibility.
@@ -96,6 +97,13 @@ This document describes the features currently implemented in Vibecorder.
 - Missing system-audio loopback does not abort capture.
 - Recorder-window and capture errors are surfaced in the main interface.
 - Partial capture paths are reported when finalization fails.
+- Recording sessions write recovery metadata at startup and key lifecycle transitions.
+- Startup scanning detects interrupted non-empty recording sessions without requiring the user to inspect temporary folders manually.
+- A compact recovery banner appears only when an interrupted recording is available.
+- Recovery is best-effort: temporary WebM/MP4 capture data is repaired or converted with ffmpeg and auto-saved as an MP4 with a `Recovered-Vibecorder` filename prefix.
+- Recovered recordings open in the normal compact video-review state with save, open-folder, dictation, and prompt-copy behavior intact.
+- Recovery warnings explain that the end of the original recording may be missing.
+- Discarding an interrupted capture requires a two-step confirmation and removes only that temporary recovery session.
 - Automatic-save failures preserve the temporary MP4 path and prompt the user to use **Save as…**.
 - Single-instance behavior prevents multiple independent recorder sessions from conflicting.
 
@@ -109,12 +117,13 @@ This document describes the features currently implemented in Vibecorder.
 
 ## Windows packaging and verification
 
-- Windows NSIS installer output: `Vibecorder-Setup-0.3.0-x64.exe`.
-- Windows portable output: `Vibecorder-Portable-0.3.0-x64.exe`.
+- Windows NSIS installer output: `Vibecorder-Setup-0.4.0-x64.exe`.
+- Windows portable output: `Vibecorder-Portable-0.4.0-x64.exe`.
 - Installer and portable artifacts use distinct filenames.
 - Bundled `ffmpeg` is unpacked from the ASAR archive so the main process can execute it.
 - Smoke tests cover JavaScript syntax, required renderer files, geometry helpers, WAV decoding/resampling, bundled ffmpeg, ONNX Runtime presence, prompt disclaimers, snip UI/IPC wiring, and packaging regression settings.
 - Dependency-free Chrome DevTools Protocol validation scripts can drive real snip and video captures. The snip harness verifies the PNG file, preview, adaptive window sizes, automatic image copy, manual image copy, and prompt copy against the Windows clipboard. The video harness verifies MP4 creation, review-mode sizing, preview readiness, and prompt copy.
+- The crash-recovery CDP harness starts a real recording, force-kills the application process tree, relaunches it, verifies the recovery banner and adaptive recovery window size, performs recovery, validates the recovered MP4 and prompt copy, and verifies confirmation-based discard behavior.
 - Windows packaging currently skips electron-builder's ASAR-integrity resource embedding because that step produced a packaged executable whose renderer crashed during validation.
 
 ## Current boundaries
@@ -123,5 +132,6 @@ This document describes the features currently implemented in Vibecorder.
 - System-audio capture depends on Windows/Chromium loopback availability.
 - The copied prompt does not automatically upload or attach the MP4/PNG to an external chat.
 - Snips that span multiple physical monitors are not supported yet.
+- Crash recovery is best-effort. Severe crashes, power loss, or truncation inside critical video data can still make part or all of an interrupted recording unrecoverable.
 - The application is not currently code-signed, so Windows or antivirus software may show trust prompts for packaged executables.
 - Whisper model download requires network access on first use or when switching to an uncached model.

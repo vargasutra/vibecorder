@@ -8,7 +8,8 @@ Use `index.html`, `style.css`, and `mockup.js` in this directory only as visual/
 
 - Completed in v0.2.0: rectangular snip capture, PNG save/preview, automatic/manual image clipboard copy, and snip-aware prompt generation.
 - Completed in v0.3.0: adaptive compact setup, expanded capture settings, video review, snip review, frameless window controls, validated window resizing, and reusable video/snip CDP validation harnesses. The expanded settings height is currently tuned to 440 px because snip-mode, delay, and output-format controls are not implemented yet.
-- Next implementation phase: repeat last capture and global hotkeys, followed by recovery integration.
+- Completed in v0.4.0: video crash-recovery metadata, startup scan, compact recovery banner, best-effort ffmpeg recovery, confirmation-based discard, streamable WebM capture preference, per-chunk disk flushing, and an end-to-end force-kill/relaunch CDP validation harness.
+- Next implementation phase: repeat last capture and global hotkeys.
 
 ## Product intent
 
@@ -29,8 +30,8 @@ Implement adaptive layout/window sizing approximately as follows:
 2. Expanded setup/settings mode: **380 × 480**
 3. Video review mode: **380 × 512**
 4. Snip review mode: **380 × 560**
-5. Compact setup plus recovery banner: **380 × 296**
-6. Expanded setup plus recovery banner: **380 × 536**
+5. Compact setup plus recovery banner: **380 × 304**
+6. Expanded setup plus recovery banner: **380 × 504** with the current reduced settings content; this may need to grow when unimplemented snip/output controls are added
 
 Resize the BrowserWindow or adapt internal layout according to state. Do not leave large blank regions. Slight dimensional adjustments are acceptable if needed for readability, DPI behavior, or platform constraints.
 
@@ -194,7 +195,7 @@ Do not regress existing packaging fixes:
 1. ~~Rectangular snip capture, save, real preview, copy image~~
 2. ~~Adaptive setup/video/snip layout states~~
 3. Repeat last capture and global hotkeys
-4. Recovery integration for screenshots and videos
+4. ~~Recovery integration for screenshots and videos~~ (video recovery implemented; snips are atomic enough that partial-snip recovery is not currently a separate workflow)
 5. Large annotation editor, zoom/pan, and annotation tools
 6. Freeform/window/fullscreen/delay polish
 7. Mixed-media agent bundles and optional WebM output

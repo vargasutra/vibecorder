@@ -15,6 +15,9 @@ contextBridge.exposeInMainWorld('vibecorder', {
   openVideoFolder: () => ipcRenderer.invoke('video:open-folder'),
   retryFinalize: () => ipcRenderer.invoke('video:retry-finalize'),
   copyPrompt: (text) => ipcRenderer.invoke('prompt:copy', text),
+  getRecoveryState: () => ipcRenderer.invoke('recovery:get-state'),
+  recoverRecording: () => ipcRenderer.invoke('recovery:recover'),
+  discardRecovery: () => ipcRenderer.invoke('recovery:discard'),
   transcribeWav: (audioBuffer) => ipcRenderer.invoke('dictation:transcribe', audioBuffer),
   retryTranscription: (wavPath) => ipcRenderer.invoke('dictation:retry', wavPath),
   onEvent: (callback) => {

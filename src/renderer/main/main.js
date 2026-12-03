@@ -14,6 +14,10 @@
     status: document.getElementById('status'),
     statusDot: document.getElementById('status-dot'),
     footerHint: document.getElementById('footer-hint'),
+    recoveryBanner: document.getElementById('recovery-banner'),
+    recoveryDetail: document.getElementById('recovery-detail'),
+    recoverRecording: document.getElementById('recover-recording'),
+    discardRecovery: document.getElementById('discard-recovery'),
     setupButton: document.getElementById('setup-button'),
     settingsToggle: document.getElementById('toggle-capture-settings'),
     windowMinimize: document.getElementById('window-minimize'),
@@ -54,6 +58,9 @@
   let microphoneDevices = [];
   let dictation = null;
   let lastFailedDictationPath = null;
+  let recoveryState = null;
+  let discardRecoveryArmed = false;
+  let discardRecoveryResetTimer = null;
 
   function errorText(error) {
     if (!error) return 'Unknown error';
@@ -84,15 +91,17 @@
 
   function syncHudState() {
     const effectiveSettingsOpen = currentView === 'setup' && settingsOpen;
+    const recoveryVisible = currentView === 'setup' && Boolean(recoveryState && recoveryState.candidate);
     document.body.classList.remove('mode-setup', 'mode-video', 'mode-snip');
     document.body.classList.add(`mode-${currentView}`);
     document.body.classList.toggle('settings-open', effectiveSettingsOpen);
+    document.body.classList.toggle('recovery-open', recoveryVisible);
     elements.settingsToggle.setAttribute('aria-expanded', String(effectiveSettingsOpen));
     const setupTitle = currentView === 'setup' && hasReviewEvidence() ? 'Return to capture review' : 'Capture setup';
     elements.setupButton.title = setupTitle;
     elements.setupButton.setAttribute('aria-label', setupTitle);
     elements.footerHint.textContent = currentView === 'setup' ? 'Compact mode' : currentView === 'video' ? 'Video review' : 'Snip review';
-    api.setHudState({ view: currentView, settingsOpen: effectiveSettingsOpen }).catch(() => {});
+    api.setHudState({ view: currentView, settingsOpen: effectiveSettingsOpen, recoveryVisible }).catch(() => {});
   }
 
   function setView(view) {
@@ -128,6 +137,78 @@
     const minutes = Math.floor(totalSeconds / 60);
     const seconds = totalSeconds % 60;
     return minutes ? `${minutes} min ${seconds} sec` : `${seconds} sec`;
+  }
+
+  function formatBytes(bytes) {
+    if (!bytes) return 'size unknown';
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    if (bytes >= 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    return `${bytes} bytes`;
+  }
+
+  function resetDiscardRecoveryArmed() {
+    discardRecoveryArmed = false;
+    if (discardRecoveryResetTimer) clearTimeout(discardRecoveryResetTimer);
+    discardRecoveryResetTimer = null;
+    elements.discardRecovery.textContent = 'Discard';
+  }
+
+  function updateRecoveryState(payload) {
+    recoveryState = payload && payload.candidate ? payload : null;
+    resetDiscardRecoveryArmed();
+    if (!recoveryState) {
+      elements.recoveryBanner.classList.add('hidden');
+      syncHudState();
+      return;
+    }
+
+    const candidate = recoveryState.candidate;
+    const createdAt = candidate.createdAt && !Number.isNaN(Date.parse(candidate.createdAt))
+      ? new Date(candidate.createdAt).toLocaleString([], { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+      : 'unknown time';
+    const extraCount = recoveryState.count > 1 ? ` · ${recoveryState.count - 1} more` : '';
+    elements.recoveryDetail.textContent = `${createdAt} · ${formatBytes(candidate.bytes)}${extraCount}`;
+    elements.recoverRecording.disabled = Boolean(recoveryState.busy);
+    elements.discardRecovery.disabled = Boolean(recoveryState.busy);
+    elements.recoverRecording.textContent = recoveryState.busy ? 'Working…' : 'Recover';
+    elements.recoveryBanner.classList.remove('hidden');
+    syncHudState();
+  }
+
+  async function recoverRecording() {
+    try {
+      elements.recoverRecording.disabled = true;
+      elements.discardRecovery.disabled = true;
+      elements.recoverRecording.textContent = 'Working…';
+      setStatus('Recovering the interrupted recording. This can take a moment…', 'busy');
+      const result = await api.recoverRecording();
+      updateRecording(result);
+      setStatus(`Recovered recording saved to ${result.videoPath}. Review it before copying your prompt.`, 'ok');
+    } catch (error) {
+      setStatus(`Recovery failed: ${errorText(error)}. You can retry or discard the interrupted capture.`, 'error');
+    }
+  }
+
+  async function discardRecovery() {
+    if (!discardRecoveryArmed) {
+      discardRecoveryArmed = true;
+      elements.discardRecovery.textContent = 'Confirm';
+      discardRecoveryResetTimer = setTimeout(resetDiscardRecoveryArmed, 3500);
+      return;
+    }
+
+    try {
+      elements.recoverRecording.disabled = true;
+      elements.discardRecovery.disabled = true;
+      await api.discardRecovery();
+      resetDiscardRecoveryArmed();
+      setStatus('Interrupted recording discarded.', 'idle');
+    } catch (error) {
+      elements.recoverRecording.disabled = false;
+      elements.discardRecovery.disabled = false;
+      resetDiscardRecoveryArmed();
+      setStatus(`Could not discard the interrupted recording: ${errorText(error)}`, 'error');
+    }
   }
 
   function escapeNone(value) {
@@ -377,11 +458,17 @@
       setStatus('Finalizing and converting the recording to MP4…', 'busy');
     } else if (name === 'recording-ready') {
       updateRecording(data);
-      if (data.videoPath) {
+      if (data.recovered && data.videoPath) {
+        setStatus(`Recovered recording saved to ${data.videoPath}. Review it before copying your prompt.`, 'ok');
+      } else if (data.videoPath) {
         setStatus(`Recording ready. Preview it below, save it if needed, then dictate or edit your prompt. Duration: ${formatDuration(data.durationMs)}.`, 'ok');
       } else {
         setStatus('The recording was captured, but MP4 conversion failed. The original capture was preserved; retry conversion below.', 'error');
       }
+    } else if (name === 'recovery-state') {
+      updateRecoveryState(data);
+    } else if (name === 'recovery-error') {
+      setStatus(`Recovery failed: ${data.error || 'Unknown error'}. You can retry or discard the interrupted capture.`, 'error');
     } else if (name === 'video-saved') {
       updateRecording(data);
       setStatus(`Saved MP4 to ${data.videoPath}`, 'ok');
@@ -655,6 +742,8 @@
   elements.settingsToggle.addEventListener('click', toggleCaptureSettings);
   elements.windowMinimize.addEventListener('click', () => api.minimizeWindow());
   elements.windowClose.addEventListener('click', () => api.closeWindow());
+  elements.recoverRecording.addEventListener('click', recoverRecording);
+  elements.discardRecovery.addEventListener('click', discardRecovery);
   elements.enableMic.addEventListener('click', enableMicrophoneAccess);
   elements.refreshMics.addEventListener('click', refreshMicrophones);
   elements.saveAs.addEventListener('click', saveVideoAs);
@@ -675,6 +764,7 @@
 
   loadSettingsOpenPreference();
   syncHudState();
+  api.getRecoveryState().then(updateRecoveryState).catch(() => {});
   refreshMicrophones();
   updatePromptPreview();
 })();

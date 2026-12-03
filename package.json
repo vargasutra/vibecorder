@@ -1,6 +1,6 @@
 {
   "name": "vibecorder",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Windows desktop region recorder with voice-to-prompt handoff",
   "main": "src/main/main.js",
   "private": true,

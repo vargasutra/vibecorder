@@ -2,10 +2,12 @@
 
 const assert = require('assert');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { decodeWavToMono16k, TARGET_SAMPLE_RATE } = require('../src/main/transcription');
 const { intersectRect, displaysForRegion, virtualBounds, cropRectForRegion, regionEqualsIntersection } = require('../src/main/geometry');
+const { removeRecoveryMetadata, scanRecoverySessions, writeRecoveryMetadata } = require('../src/main/recovery');
 
 const root = path.join(__dirname, '..');
 
@@ -18,6 +20,7 @@ function checkSyntax(relativePath) {
   'src/main/main.js',
   'src/main/transcription.js',
   'src/main/geometry.js',
+  'src/main/recovery.js',
   'src/main/preload-main.js',
   'src/main/preload-control.js',
   'src/main/preload-overlay.js',
@@ -27,6 +30,7 @@ function checkSyntax(relativePath) {
   'src/renderer/overlay/overlay.js',
   'src/renderer/recorder/recorder.js',
   'scripts/cdp-test-utils.js',
+  'scripts/cdp-recovery-smoke.js',
   'scripts/cdp-snip-smoke.js',
   'scripts/cdp-video-smoke.js',
   'scripts/start-electron.js',
@@ -109,6 +113,8 @@ assert.ok(mainRenderer.includes('does not upload, transfer, or attach the screen
 assert.ok(mainRenderer.includes('startNewSnip'), 'renderer snip startup flow is missing');
 assert.ok(mainRenderer.includes('copySnipImage'), 'renderer snip clipboard flow is missing');
 assert.ok(mainRenderer.includes('setHudState'), 'renderer does not synchronize adaptive HUD sizing with the main process');
+assert.ok(mainRenderer.includes('recoveryVisible'), 'renderer does not include recovery visibility in adaptive HUD sizing');
+assert.ok(mainRenderer.includes('getRecoveryState'), 'renderer does not load interrupted-recording state');
 assert.ok(mainRenderer.includes('vibecorder.settingsOpen'), 'capture settings expansion preference is missing');
 
 const mainHtml = fs.readFileSync(path.join(root, 'src/renderer/main/index.html'), 'utf8');
@@ -117,6 +123,8 @@ assert.ok(mainHtml.includes('id="snip-preview"'), 'main UI is missing the snip p
 assert.ok(mainHtml.includes('id="toggle-capture-settings"'), 'main UI is missing expandable capture settings');
 assert.ok(mainHtml.includes('id="review-new-video"') && mainHtml.includes('id="review-new-snip"'), 'review mode must keep video and snip capture actions available');
 assert.ok(mainHtml.includes('id="window-minimize"') && mainHtml.includes('id="window-close"'), 'frameless HUD window controls are missing');
+assert.ok(mainHtml.includes('id="recovery-banner"'), 'main UI is missing the crash recovery banner');
+assert.ok(mainHtml.includes('id="recover-recording"') && mainHtml.includes('id="discard-recovery"'), 'main UI is missing recovery actions');
 assert.ok(mainHtml.includes("img-src 'self' file: blob: data:"), 'main UI CSP must allow local snip image previews');
 const mainIds = [...mainHtml.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
 assert.strictEqual(new Set(mainIds).size, mainIds.length, 'main UI contains duplicate element IDs');
@@ -136,18 +144,75 @@ assert.ok(mainProcess.includes('thickFrame: false'), 'compact HUD must avoid inv
 assert.ok(mainProcess.includes('setMenu(null)'), 'compact HUD must remove the default application menu');
 assert.ok(mainProcess.includes('keepMainWindowWithinWorkArea'), 'adaptive resizing must keep the HUD inside the visible work area');
 assert.ok(mainProcess.includes('closeOverlayWindow();') && mainProcess.includes('recorderWindow.close()'), 'closing the HUD must also close hidden recorder/overlay windows so the app can exit');
+assert.ok(mainProcess.includes('writeRecoveryMetadata'), 'main process must persist recording recovery metadata');
+assert.ok(mainProcess.includes('fsyncSync'), 'recording chunks must be flushed to disk so process/system crashes do not lose buffered data');
+assert.ok(mainProcess.includes('scanRecoverySessions'), 'main process must scan for interrupted recordings at startup');
+assert.ok(mainProcess.includes("ipcMain.handle('recovery:recover'"), 'main process recovery IPC is missing');
+assert.ok(mainProcess.includes("ipcMain.handle('recovery:discard'"), 'main process recovery discard IPC is missing');
+assert.ok(mainProcess.includes('Recovered-Vibecorder'), 'recovered videos must use a distinct output filename');
+assert.ok(mainProcess.includes('setupRecovery'), 'adaptive HUD must reserve space for the recovery banner');
 
 const overlayRenderer = fs.readFileSync(path.join(root, 'src/renderer/overlay/overlay.js'), 'utf8');
 assert.ok(overlayRenderer.includes("config.mode === 'snip'"), 'selection overlay must distinguish snip and recording instructions');
+
+const recorderRenderer = fs.readFileSync(path.join(root, 'src/renderer/recorder/recorder.js'), 'utf8');
+assert.ok(
+  recorderRenderer.indexOf('video/webm;codecs=vp9,opus') !== -1
+    && recorderRenderer.indexOf('video/webm;codecs=vp9,opus') < recorderRenderer.indexOf('video/mp4'),
+  'capture must prefer streamable WebM so interrupted recordings can be recovered before final MP4 conversion',
+);
 
 const preloadMain = fs.readFileSync(path.join(root, 'src/main/preload-main.js'), 'utf8');
 assert.ok(preloadMain.includes('startNewSnip'), 'main preload does not expose snip capture');
 assert.ok(preloadMain.includes('copySnipImage'), 'main preload does not expose snip image copying');
 assert.ok(preloadMain.includes('setHudState'), 'main preload does not expose adaptive HUD sizing');
 assert.ok(preloadMain.includes('minimizeWindow') && preloadMain.includes('closeWindow'), 'main preload does not expose frameless window controls');
+assert.ok(preloadMain.includes('getRecoveryState') && preloadMain.includes('recoverRecording') && preloadMain.includes('discardRecovery'), 'main preload does not expose crash recovery controls');
 
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 assert.strictEqual(packageJson.build.disableAsarIntegrity, true, 'Windows packaging must skip the ASAR integrity resource update that breaks the packaged renderer');
 assert.notStrictEqual(packageJson.build.nsis.artifactName, packageJson.build.portable.artifactName, 'NSIS and portable artifacts must use distinct filenames');
 
-console.log('Smoke tests passed.');
+async function verifyRecoveryMetadataLifecycle() {
+  const recoveryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vibecorder-recovery-test-'));
+  try {
+    const directory = path.join(recoveryRoot, 'session-test');
+    fs.mkdirSync(directory, { recursive: true });
+    const partPath = path.join(directory, 'capture.part');
+    fs.writeFileSync(partPath, Buffer.alloc(2048, 7));
+    const sessionState = {
+      id: 'test-session',
+      directory,
+      partPath,
+      state: 'recording',
+      createdAt: new Date('2026-01-02T03:04:05Z'),
+      capturePath: null,
+      mp4Path: path.join(directory, 'recording.mp4'),
+      captureExtension: '.webm',
+      mimeType: 'video/webm;codecs=vp9,opus',
+      bytesWritten: 2048,
+      region: { x: 1, y: 2, width: 300, height: 200 },
+      options: { microphone: false, systemAudio: false, micDeviceId: '', fps: 20 },
+    };
+
+    await writeRecoveryMetadata(sessionState);
+    const candidates = await scanRecoverySessions(recoveryRoot);
+    assert.strictEqual(candidates.length, 1, 'recovery scan should find a session with non-empty capture data');
+    assert.strictEqual(candidates[0].sessionId, 'test-session');
+    assert.strictEqual(candidates[0].partBytes, 2048);
+    assert.strictEqual(candidates[0].captureExtension, '.webm');
+    assert.strictEqual(candidates[0].hasRecoverableData, true);
+
+    await removeRecoveryMetadata(directory);
+    assert.deepStrictEqual(await scanRecoverySessions(recoveryRoot), [], 'removing recovery metadata should clear the recovery prompt');
+  } finally {
+    fs.rmSync(recoveryRoot, { recursive: true, force: true });
+  }
+}
+
+verifyRecoveryMetadataLifecycle()
+  .then(() => console.log('Smoke tests passed.'))
+  .catch((error) => {
+    console.error(error.stack || error.message || error);
+    process.exit(1);
+  });

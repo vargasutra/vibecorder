@@ -8,7 +8,7 @@ Vibecorder is a compact Windows desktop HUD that combines Snipping Tool-style re
 - **Adaptive compact HUD:** the frameless main window starts as a small capture strip and changes size only for expanded settings, video review, or snip review. Window-state changes are coordinated through validated main-process IPC rather than arbitrary renderer resizing.
 - **Screen capture:** video recording uses Chromium `desktopCapturer` + `getDisplayMedia` through Electron's `session.setDisplayMediaRequestHandler`. A hidden renderer composites the selected region onto a canvas. Video selections can intersect multiple monitors; each affected monitor is captured and only the selected pixels are composited. Rectangular snips use desktop-capture screenshots cropped in the main process and currently must fit within one physical monitor. Coordinates are scaled from each monitor's actual capture-frame size, so Windows display scaling and negative multi-monitor coordinates are accounted for.
 - **Recording audio:** microphone input comes from `getUserMedia`; system output uses Chromium's Windows WASAPI loopback (`audio: 'loopback'`) where available. The two sources are independent and are mixed in a Web Audio graph. No virtual audio cable is required for system loopback.
-- **Video encoding:** `MediaRecorder` writes fragmented chunks continuously to disk so a long recording is not held in memory. Direct H.264 MP4 is used when Chromium supports it. Otherwise Vibecorder records WebM and converts it to H.264/AAC MP4 with the bundled `ffmpeg-static` binary.
+- **Video encoding:** `MediaRecorder` prefers streamable WebM chunks so interrupted recordings are recoverable; chunks are written and flushed to disk continuously instead of being held in memory. After a normal stop, Vibecorder converts the temporary capture to H.264/AAC MP4 with the bundled `ffmpeg-static` binary. MP4 capture remains a fallback if WebM capture is unavailable.
 - **Speech-to-text:** local Whisper inference through `@huggingface/transformers` and ONNX Runtime. The default model is `Xenova/whisper-tiny.en` for a small/fast first-run download. Dictation WAVs are preserved if transcription fails, and the text area is never overwritten automatically.
 
 ## Install and run from source
@@ -63,7 +63,9 @@ The ffmpeg executable is configured to be unpacked from the ASAR archive so the 
 - Canceled selections return to the main window without creating a recording.
 - Missing/unavailable microphones disable microphone selection where detectable. If microphone capture fails at recording start, screen recording continues and the warning is shown after stopping.
 - Missing system-audio loopback does not abort video capture; a warning is shown.
-- Video chunks are streamed to a temporary file during recording instead of accumulated only in memory.
+- Video chunks are streamed to a temporary file during recording instead of accumulated only in memory, and each chunk is flushed to disk as a crash-durability measure.
+- Incomplete recording sessions include recovery metadata. On the next launch, Vibecorder shows a compact recovery banner with **Recover** and confirmation-based **Discard** actions.
+- Recovered videos are converted best-effort to MP4 and auto-saved with a `Recovered-Vibecorder` filename prefix. Because a crash can truncate the final chunk, the end of a recovered recording may be missing.
 - Completed captures are retained in the temporary session directory even if MP4 conversion, auto-save, or Save As fails.
 - Dictation audio is written before transcription. A transcription/model/network failure does not erase typed or previously transcribed text.
 - The copied prompt includes the local MP4 or PNG path and an explicit attachment disclaimer.
@@ -82,4 +84,4 @@ npm start
 
 ## Crash/stability note
 
-A normal user-mode application cannot directly cause a Windows bugcheck, but graphics, audio, memory, or capture drivers can be exercised heavily by screen recording. If Windows bugchecks occur while recording, update the GPU/audio drivers and Windows installation, avoid third-party screen-capture/overlay utilities during testing, and inspect the minidump. Vibecorder keeps recordings as streaming files so a partially written session can be investigated rather than held only in memory.
+A normal user-mode application cannot directly cause a Windows bugcheck, but graphics, audio, memory, or capture drivers can be exercised heavily by screen recording. If Windows bugchecks occur while recording, update the GPU/audio drivers and Windows installation, avoid third-party screen-capture/overlay utilities during testing, and inspect the minidump. Vibecorder keeps recordings as streaming files and offers best-effort recovery on the next launch, but a severe system crash can still make the final portion of a capture unrecoverable.

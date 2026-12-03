@@ -27,6 +27,17 @@
     </header>
 
     <main class="hud-body">
+      <section id="recovery-banner" class="recovery-banner hidden" aria-label="Recording recovery">
+        <div class="recovery-copy">
+          <strong>Unfinished recording found</strong>
+          <span id="recovery-detail">A previous capture may be recoverable.</span>
+        </div>
+        <div class="recovery-actions">
+          <button type="button" id="recover-recording" class="recovery-primary">Recover</button>
+          <button type="button" id="discard-recovery" class="recovery-secondary">Discard</button>
+        </div>
+      </section>
+
       <section id="setup-panel" class="setup-panel" aria-label="Capture setup">
         <div class="hero-dual" aria-label="Choose capture type">
           <button type="button" id="new-recording" class="capture-hero video-hero">

@@ -1,21 +1,19 @@
 # Vibecorder Feature Requests
 
-This document lists proposed features that are not currently implemented. They are organized by how directly they improve the intended workflow: recording a visual problem, explaining it by voice, and handing both the video and instructions to an AI coding agent.
+This document lists proposed features, organized by how directly they improve the intended workflow: recording a visual problem, explaining it by voice, and handing both the video and instructions to an AI coding agent. Completed items are retained with implementation status so the original priorities remain visible.
 
 ## Highest priority
 
-### 1. Crash recovery on next launch
+### 1. Crash recovery on next launch — implemented in v0.4.0
 
-When Vibecorder starts, it should scan its temporary recording folders for incomplete sessions.
+Vibecorder now scans temporary recording folders for incomplete sessions at startup. If recoverable video data exists, the compact HUD shows a recovery banner with:
 
-If recoverable video data exists, the app should offer to:
+- Best-effort ffmpeg finalization/conversion
+- Automatic save into the normal recordings folder with a `Recovered-Vibecorder` filename prefix
+- Normal video-review actions after recovery, including Open folder
+- Confirmation-based discard for unwanted temporary recovery data
 
-- Finalize or convert the recoverable capture
-- Save it into the normal recordings folder
-- Open its containing folder
-- Delete unrecoverable temporary data after user confirmation
-
-This is especially important after a system crash, power loss, or unexpected application termination.
+This is especially important after a system crash, power loss, or unexpected application termination. Recovery remains best-effort because severe crashes can truncate critical video data.
 
 ### 2. Copy video file button
 
@@ -196,11 +194,11 @@ Automatic deletion should never happen without a clear setting or confirmation.
 
 The most useful first batch would be:
 
-1. Crash recovery on next launch
+1. ~~Crash recovery on next launch~~ — implemented in v0.4.0
 2. Copy video file button
 3. Agent-ready bundle export
 4. Repeat last region
 5. Global hotkeys
 6. Optional WebM export
 
-These six features most directly support the core purpose of Vibecorder: quickly showing an AI coding agent exactly what happened and what the user wants changed.
+The remaining features most directly support the core purpose of Vibecorder: quickly showing an AI coding agent exactly what happened and what the user wants changed.
