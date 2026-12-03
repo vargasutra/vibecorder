@@ -47,6 +47,7 @@
     snipPreview: document.getElementById('snip-preview'),
     snipPath: document.getElementById('snip-path'),
     copyImage: document.getElementById('copy-image'),
+    annotateSnip: document.getElementById('annotate-snip'),
     saveSnipAs: document.getElementById('save-snip-as'),
     openSnipFolder: document.getElementById('open-snip-folder'),
     snipWarnings: document.getElementById('snip-warnings'),
@@ -784,6 +785,16 @@
     }
   }
 
+  async function openSnipEditor() {
+    if (!currentSnip) return;
+    try {
+      await api.openSnipEditor();
+      setStatus('Annotation editor opened. Copy or save the annotated image to update this snip.', 'busy');
+    } catch (error) {
+      setStatus('Could not open the annotation editor: ' + errorText(error), 'error');
+    }
+  }
+
   async function copySnipImage() {
     try {
       await api.copySnipImage();
@@ -1007,6 +1018,7 @@
   elements.openFolder.addEventListener('click', openVideoFolder);
   elements.retryConvert.addEventListener('click', retryConversion);
   elements.copyImage.addEventListener('click', copySnipImage);
+  elements.annotateSnip.addEventListener('click', openSnipEditor);
   elements.saveSnipAs.addEventListener('click', saveSnipAs);
   elements.openSnipFolder.addEventListener('click', openSnipFolder);
   elements.dictate.addEventListener('click', () => {

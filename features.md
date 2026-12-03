@@ -18,6 +18,7 @@ This document describes the features currently implemented in Vibecorder.
 - Automatic MP4 copy saved under the user's `Videos\Vibecorder` folder.
 - Automatic PNG copy saved under the user's `Pictures\Vibecorder` folder.
 - New snips are copied to the Windows image clipboard automatically.
+- Large snip annotation editor with fit/100% zoom, panning, pen, highlighter, eraser, crop, colors, undo, clear, clipboard copy, and annotated-copy saving. Annotations render at the original image resolution.
 - **Save copy as…** and **Open folder** actions for completed recordings and snips. Automatic backup files are preserved instead of accidentally overwritten.
 - One-click prompt copying to the Windows clipboard.
 

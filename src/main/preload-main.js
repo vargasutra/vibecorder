@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('vibecorder', {
   saveSnipAs: () => ipcRenderer.invoke('snip:save-as'),
   openSnipFolder: () => ipcRenderer.invoke('snip:open-folder'),
   copySnipImage: () => ipcRenderer.invoke('snip:copy-image'),
+  openSnipEditor: () => ipcRenderer.invoke('editor:open'),
   saveVideoAs: () => ipcRenderer.invoke('video:save-as'),
   openVideoFolder: () => ipcRenderer.invoke('video:open-folder'),
   retryFinalize: () => ipcRenderer.invoke('video:retry-finalize'),

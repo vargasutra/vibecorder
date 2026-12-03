@@ -674,7 +674,7 @@ code {
   background: rgba(59, 130, 246, 0.12);
 }
 
-.snip-copy-action { grid-template-columns: 1fr; }
+.snip-copy-action { grid-template-columns: 1fr 1fr; }
 .retry-btn { height: 26px; font-size: 10.6px; }
 .retry-small { height: 23px; padding: 0 8px; font-size: 10px; }
 

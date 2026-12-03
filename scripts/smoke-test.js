@@ -29,6 +29,7 @@ function checkSyntax(relativePath) {
   'src/renderer/main/main.js',
   'src/renderer/control/control.js',
   'src/renderer/overlay/overlay.js',
+  'src/renderer/editor/editor.js',
   'src/renderer/recorder/recorder.js',
   'scripts/cdp-test-utils.js',
   'scripts/cdp-recovery-smoke.js',
@@ -42,6 +43,7 @@ for (const file of [
   'src/renderer/main/index.html',
   'src/renderer/control/index.html',
   'src/renderer/overlay/index.html',
+  'src/renderer/editor/index.html',
   'src/renderer/recorder/index.html',
 ]) {
   assert.ok(fs.existsSync(path.join(root, file)), `${file} is missing`);
@@ -153,6 +155,7 @@ assert.ok(mainHtml.includes("img-src 'self' file: blob: data:"), 'main UI CSP mu
 assert.ok(mainHtml.includes('id="repeat-last"'), 'main UI is missing repeat-last-capture');
 assert.ok(mainHtml.includes('id="hotkey-popover"'), 'main UI is missing the hotkey configuration popover');
 assert.ok(mainHtml.includes('id="reset-hotkeys"'), 'main UI is missing hotkey reset controls');
+assert.ok(mainHtml.includes('id="annotate-snip"'), 'main UI is missing the snip annotation editor button');
 const mainIds = [...mainHtml.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
 assert.strictEqual(new Set(mainIds).size, mainIds.length, 'main UI contains duplicate element IDs');
 
@@ -186,6 +189,7 @@ assert.ok(mainProcess.includes('globalShortcut.register'), 'main process must re
 assert.ok(mainProcess.includes("ipcMain.handle('ui:repeat-last-capture'"), 'main process repeat capture IPC is missing');
 assert.ok(mainProcess.includes("ipcMain.handle('hotkeys:set'"), 'main process hotkey configuration IPC is missing');
 assert.ok(mainProcess.includes('performGlobalControlHotkey'), 'main process recording-control hotkey actions are missing');
+assert.ok(mainProcess.includes("ipcMain.handle('editor:open'") && mainProcess.includes('finishAnnotatedSnip'), 'main process snip annotation editor IPC is missing');
 
 const overlayRenderer = fs.readFileSync(path.join(root, 'src/renderer/overlay/overlay.js'), 'utf8');
 assert.ok(overlayRenderer.includes("config.mode === 'snip'"), 'selection overlay must distinguish snip and recording instructions');
@@ -205,6 +209,7 @@ assert.ok(preloadMain.includes('minimizeWindow') && preloadMain.includes('closeW
 assert.ok(preloadMain.includes('getRecoveryState') && preloadMain.includes('recoverRecording') && preloadMain.includes('discardRecovery'), 'main preload does not expose crash recovery controls');
 assert.ok(preloadMain.includes('repeatLastCapture') && preloadMain.includes('getRepeatState'), 'main preload does not expose repeat-last-capture');
 assert.ok(preloadMain.includes('getHotkeyState') && preloadMain.includes('setHotkey') && preloadMain.includes('resetHotkeys'), 'main preload does not expose configurable hotkeys');
+assert.ok(preloadMain.includes('openSnipEditor'), 'main preload does not expose the snip annotation editor');
 
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 assert.strictEqual(packageJson.build.disableAsarIntegrity, true, 'Windows packaging must skip the ASAR integrity resource update that breaks the packaged renderer');

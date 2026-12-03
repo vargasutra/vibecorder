@@ -1,0 +1,31 @@
+:root {
+  color-scheme: dark;
+  --bg: #0b1020;
+  --panel: rgba(255,255,255,.055);
+  --panel-hover: rgba(255,255,255,.11);
+  --border: rgba(255,255,255,.11);
+  --text: #f4f6fb;
+  --muted: #98a2b8;
+  --accent: #6366f1;
+}
+* { box-sizing: border-box; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: var(--bg); color: var(--text); font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; }
+button { border: 1px solid var(--border); border-radius: 7px; background: var(--panel); color: var(--text); font: inherit; font-size: 12px; font-weight: 650; cursor: pointer; }
+button:hover { background: var(--panel-hover); }
+button:disabled { opacity: .48; cursor: default; }
+.editor-toolbar { height: 48px; display: flex; align-items: center; gap: 10px; padding: 6px 9px; border-bottom: 1px solid rgba(255,255,255,.08); background: rgba(8,10,18,.96); }
+.tool-group, .color-group, .editor-actions { display: flex; align-items: center; gap: 5px; }
+.editor-actions { margin-left: auto; }
+.editor-toolbar button { height: 31px; padding: 0 9px; }
+.tool.active { border-color: rgba(129,140,248,.75); background: rgba(99,102,241,.24); color: #dbeafe; }
+.color { width: 27px; padding: 0 !important; position: relative; }
+.color::after { content: ''; position: absolute; inset: 6px; border-radius: 4px; background: var(--swatch); border: 1px solid rgba(0,0,0,.35); }
+.color.active { border-color: #fff; box-shadow: 0 0 0 1px rgba(255,255,255,.3); }
+.primary { border-color: rgba(96,165,250,.42); background: linear-gradient(135deg,#38a1ff,#4f46e5); color: white; }
+.viewport { position: absolute; inset: 48px 0 25px; overflow: hidden; background: repeating-conic-gradient(#111827 0 25%, #0b1020 0 50%) 0 0/24px 24px; cursor: crosshair; }
+.viewport.panning, .viewport.pan-tool { cursor: grab; }
+.viewport.panning { cursor: grabbing; }
+.canvas-wrap { position: absolute; left: 0; top: 0; transform-origin: 0 0; box-shadow: 0 10px 34px rgba(0,0,0,.55); }
+canvas { display: block; background: transparent; }
+.editor-status { position: absolute; left: 0; right: 0; bottom: 0; height: 25px; display: flex; align-items: center; gap: 12px; padding: 0 10px; border-top: 1px solid rgba(255,255,255,.07); color: var(--muted); background: rgba(8,10,18,.97); font-size: 11px; }
+#editor-status { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

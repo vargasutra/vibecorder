@@ -33,6 +33,7 @@ const CLIPBOARD_WRITE_TIMEOUT_MS = 3000;
 let mainWindow = null;
 let overlayWindow = null;
 let controlWindow = null;
+let editorWindow = null;
 let recorderWindow = null;
 let recorderLoadPromise = null;
 let activeSelection = null;
@@ -132,6 +133,7 @@ function createMainWindow() {
   mainWindow.on('closed', () => {
     mainWindow = null;
     closeControlWindow();
+    closeEditorWindow();
     closeOverlayWindow();
     activeSelection = null;
     if (recorderWindow && !recorderWindow.isDestroyed()) recorderWindow.close();
@@ -286,6 +288,75 @@ function findControlPlacement(region, displays) {
     width: CONTROL_WIDTH,
     height: CONTROL_HEIGHT,
   };
+}
+
+function closeEditorWindow() {
+  if (editorWindow && !editorWindow.isDestroyed()) editorWindow.close();
+  editorWindow = null;
+}
+
+function createEditorWindow() {
+  closeEditorWindow();
+  editorWindow = new BrowserWindow({
+    width: 1100,
+    height: 740,
+    minWidth: 700,
+    minHeight: 480,
+    frame: true,
+    resizable: true,
+    maximizable: true,
+    autoHideMenuBar: true,
+    backgroundColor: '#0b1020',
+    title: 'Vibecorder snip editor',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload-editor.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+    },
+  });
+  editorWindow.setMenu(null);
+  const windowReference = editorWindow;
+  editorWindow.on('closed', () => {
+    if (editorWindow === windowReference) editorWindow = null;
+    showMainWindow();
+  });
+  editorWindow.loadFile(path.join(__dirname, '../renderer/editor/index.html'));
+}
+
+function pngBufferFromDataUrl(dataUrl) {
+  if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/png;base64,')) {
+    throw new Error('The editor did not provide a valid PNG image.');
+  }
+  if (dataUrl.length > 80 * 1024 * 1024) throw new Error('The annotated image is too large to save.');
+  const buffer = Buffer.from(dataUrl.slice('data:image/png;base64,'.length), 'base64');
+  if (!buffer.length) throw new Error('The annotated PNG was empty.');
+  return buffer;
+}
+
+async function finishAnnotatedSnip(dataUrl, copyToClipboard) {
+  if (!activeSnip || !activeSnip.filePath) throw new Error('There is no active snip to annotate.');
+  const buffer = pngBufferFromDataUrl(dataUrl);
+  const image = nativeImage.createFromBuffer(buffer);
+  if (image.isEmpty()) throw new Error('The annotated image could not be decoded.');
+  const size = image.getSize();
+  const imageDirectory = await ensureDirectory(getImageDirectory());
+  const sourceBase = path.basename(activeSnip.filePath, '.png');
+  const filePath = uniqueFilePath(imageDirectory, sourceBase + ' annotated', '.png');
+  await fsp.writeFile(filePath, buffer);
+
+  activeSnip.filePath = filePath;
+  activeSnip.width = size.width;
+  activeSnip.height = size.height;
+  if (copyToClipboard) {
+    await writeImageToClipboard(image);
+    activeSnip.copied = true;
+    activeSnip.copyError = null;
+  }
+  const payload = snipPayload(activeSnip);
+  broadcastEvent('snip-saved', payload);
+  closeEditorWindow();
+  return payload;
 }
 
 function createControlWindow(session) {
@@ -1541,6 +1612,29 @@ function registerIpcHandlers() {
       await persistRecoveryMetadata(activeSession);
       throw error;
     }
+  });
+
+  ipcMain.handle('editor:open', async (event) => {
+    if (!isMainWindowSender(event)) throw new Error('The snip editor can only be opened from the Vibecorder window.');
+    if (!activeSnip || !activeSnip.filePath) throw new Error('Take a snip before opening the annotation editor.');
+    createEditorWindow();
+    return true;
+  });
+
+  ipcMain.handle('editor:get-state', (event) => {
+    if (!editorWindow || editorWindow.isDestroyed() || event.sender.id !== editorWindow.webContents.id) return null;
+    return activeSnip ? snipPayload(activeSnip) : null;
+  });
+
+  ipcMain.handle('editor:finish', async (event, dataUrl, copyToClipboard) => {
+    if (!editorWindow || editorWindow.isDestroyed() || event.sender.id !== editorWindow.webContents.id) {
+      throw new Error('Annotated snips can only be saved from the snip editor.');
+    }
+    return finishAnnotatedSnip(dataUrl, copyToClipboard);
+  });
+
+  ipcMain.handle('editor:close', (event) => {
+    if (editorWindow && !editorWindow.isDestroyed() && event.sender.id === editorWindow.webContents.id) closeEditorWindow();
   });
 
   ipcMain.handle('snip:save-as', async () => {

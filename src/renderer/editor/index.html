@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file: blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <title>Vibecorder snip editor</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="editor-toolbar">
+    <div class="tool-group" aria-label="Annotation tools">
+      <button class="tool active" data-tool="pen" type="button">Pen</button>
+      <button class="tool" data-tool="highlighter" type="button">Highlighter</button>
+      <button class="tool" data-tool="eraser" type="button">Eraser</button>
+      <button class="tool" data-tool="crop" type="button">Crop</button>
+      <button class="tool" data-tool="pan" type="button">Pan</button>
+    </div>
+    <div class="color-group" aria-label="Ink colors">
+      <button class="color active" data-color="#ef4444" style="--swatch:#ef4444" type="button" aria-label="Red"></button>
+      <button class="color" data-color="#facc15" style="--swatch:#facc15" type="button" aria-label="Yellow"></button>
+      <button class="color" data-color="#38bdf8" style="--swatch:#38bdf8" type="button" aria-label="Blue"></button>
+      <button class="color" data-color="#22c55e" style="--swatch:#22c55e" type="button" aria-label="Green"></button>
+      <button class="color" data-color="#ffffff" style="--swatch:#ffffff" type="button" aria-label="White"></button>
+      <button class="color" data-color="#111827" style="--swatch:#111827" type="button" aria-label="Black"></button>
+    </div>
+    <div class="tool-group" aria-label="Zoom controls">
+      <button id="zoom-out" type="button">−</button>
+      <button id="zoom-fit" type="button">Fit</button>
+      <button id="zoom-100" type="button">100%</button>
+      <button id="zoom-in" type="button">+</button>
+    </div>
+    <div class="tool-group" aria-label="Edit controls">
+      <button id="undo" type="button">Undo</button>
+      <button id="clear-crop" type="button">Clear crop</button>
+      <button id="clear-annotations" type="button">Clear ink</button>
+    </div>
+    <div class="editor-actions">
+      <button id="copy-annotated" class="primary" type="button">Copy annotated image</button>
+      <button id="save-annotated" type="button">Save annotated copy</button>
+      <button id="close-editor" type="button">Close</button>
+    </div>
+  </header>
+  <main id="viewport" class="viewport">
+    <div id="canvas-wrap" class="canvas-wrap">
+      <canvas id="editor-canvas"></canvas>
+    </div>
+  </main>
+  <footer class="editor-status"><span id="zoom-label">Fit</span><span id="editor-status">Loading snip…</span></footer>
+  <script src="editor.js"></script>
+</body>
+</html>
