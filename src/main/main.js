@@ -119,6 +119,7 @@ function createMainWindow() {
     show: false,
     backgroundColor: '#00000000',
     title: 'Vibecorder',
+    icon: path.join(__dirname, '../../build/icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload-main.js'),
       contextIsolation: true,
@@ -309,6 +310,7 @@ function createEditorWindow() {
     autoHideMenuBar: true,
     backgroundColor: '#0b1020',
     title: 'Vibecorder snip editor',
+    icon: path.join(__dirname, '../../build/icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload-editor.js'),
       contextIsolation: true,

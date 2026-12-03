@@ -75,6 +75,10 @@ The ffmpeg executable is configured to be unpacked from the ASAR archive so the 
 - Window snips rely on Windows window bounds and are clipped to the largest intersecting monitor when a window spans multiple displays. Fullscreen means the full monitor under the cursor rather than a stitched all-monitor image.
 - File clipboard copies use Windows file-drop clipboard data. Agent bundles are created under `Documents\Vibecorder Agent Bundles` and include a zip beside the export folder.
 
+## Branding assets
+
+The application icon is generated with `node scripts/generate-icon.js`, which writes `build/icon.svg`, `build/icon.png`, and `build/icon.ico`. The PNG is used by application windows and the ICO by Windows packaging/installer shortcuts.
+
 ## Configuration
 
 Hotkey assignments and the most recent successful capture region are stored in the application-data directory and restored on the next launch.

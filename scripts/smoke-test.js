@@ -224,7 +224,12 @@ assert.ok(preloadMain.includes('openSnipEditor'), 'main preload does not expose 
 assert.ok(preloadMain.includes('copyVideoFile') && preloadMain.includes('createAgentBundle'), 'main preload does not expose capture handoff actions');
 assert.ok(preloadMain.includes('startNewSnip: (options)'), 'main preload does not pass snip capture options');
 
+assert.ok(fs.existsSync(path.join(root, 'build/icon.ico')) && fs.existsSync(path.join(root, 'build/icon.png')), 'generated application icon assets are missing');
+assert.ok(fs.readFileSync(path.join(root, 'scripts/generate-icon.js'), 'utf8').includes('pngIconDirectoryEntry'), 'reproducible icon generation script is missing');
+
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+assert.strictEqual(packageJson.build.win.icon, 'build/icon.ico', 'Windows packaging must use the Vibecorder icon');
+assert.strictEqual(packageJson.build.nsis.installerIcon, 'build/icon.ico', 'NSIS installer must use the Vibecorder icon');
 assert.strictEqual(packageJson.build.disableAsarIntegrity, true, 'Windows packaging must skip the ASAR integrity resource update that breaks the packaged renderer');
 assert.notStrictEqual(packageJson.build.nsis.artifactName, packageJson.build.portable.artifactName, 'NSIS and portable artifacts must use distinct filenames');
 
