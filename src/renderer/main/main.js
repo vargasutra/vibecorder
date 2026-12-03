@@ -21,6 +21,7 @@
     enableMic: document.getElementById('enable-mic'),
     refreshMics: document.getElementById('refresh-mics'),
     fpsSelect: document.getElementById('fps-select'),
+    outputFormatSelect: document.getElementById('output-format-select'),
     snipModeSelect: document.getElementById('snip-mode-select'),
     snipDelaySelect: document.getElementById('snip-delay-select'),
     status: document.getElementById('status'),
@@ -288,6 +289,7 @@
       systemAudio: elements.recordSystem.checked,
       micDeviceId: elements.micSelect.value,
       fps: Number(elements.fpsSelect.value),
+      outputFormat: elements.outputFormatSelect.value,
     };
   }
 
@@ -295,8 +297,10 @@
     try {
       const mode = window.localStorage.getItem('vibecorder.snipMode');
       const delayMs = Number(window.localStorage.getItem('vibecorder.snipDelayMs'));
+      const outputFormat = window.localStorage.getItem('vibecorder.outputFormat');
       if (['rectangle', 'window', 'fullscreen'].includes(mode)) elements.snipModeSelect.value = mode;
       if ([0, 3000, 5000, 10000].includes(delayMs)) elements.snipDelaySelect.value = String(delayMs);
+      if (['mp4', 'webm', 'both'].includes(outputFormat)) elements.outputFormatSelect.value = outputFormat;
     } catch (_error) {}
   }
 
@@ -304,6 +308,7 @@
     try {
       window.localStorage.setItem('vibecorder.snipMode', elements.snipModeSelect.value);
       window.localStorage.setItem('vibecorder.snipDelayMs', elements.snipDelaySelect.value);
+      window.localStorage.setItem('vibecorder.outputFormat', elements.outputFormatSelect.value);
     } catch (_error) {}
   }
 
@@ -445,7 +450,8 @@
     currentEvidenceType = 'video';
     elements.resultCard.classList.remove('hidden');
     elements.promptCard.classList.remove('hidden');
-    elements.savedKind.textContent = 'Saved MP4';
+    const primaryIsWebm = payload.videoPath && String(payload.videoPath).toLowerCase().endsWith('.webm');
+    elements.savedKind.textContent = payload.outputFormat === 'both' && payload.webmPath ? 'Saved MP4 + WebM' : primaryIsWebm ? 'Saved WebM' : 'Saved MP4';
     elements.savedDetail.textContent = payload.durationMs ? formatDuration(payload.durationMs) : 'Ready';
     setView('video');
 
@@ -508,13 +514,18 @@
     const videoPath = currentRecording && currentRecording.videoPath ? currentRecording.videoPath : '(no saved MP4 path available yet)';
     const duration = currentRecording && currentRecording.durationMs ? formatDuration(currentRecording.durationMs) : 'unknown duration';
 
+    const videoFormat = String(videoPath).toLowerCase().endsWith('.webm') ? 'WebM' : 'MP4';
+    const extraWebmLine = currentRecording && currentRecording.webmPath && currentRecording.webmPath !== videoPath
+      ? `Additional WebM file path: ${currentRecording.webmPath}`
+      : null;
     return [
       'I recorded a Windows desktop region to provide visual context for this request.',
       '',
-      `Saved MP4 file path: ${videoPath}`,
+      `Saved ${videoFormat} file path: ${videoPath}`,
+      ...(extraWebmLine ? [extraWebmLine] : []),
       `Recording duration: ${duration}`,
       '',
-      'Important attachment note: this text prompt only references the video path. Pasting this text does not upload, transfer, or attach the video by itself. If the agent chat supports file attachments, attach the MP4 file separately in that chat. If it does not, tell the agent how you are providing the file instead of assuming the paste transferred it.',
+      `Important attachment note: this text prompt only references the video path. Pasting this text does not upload, transfer, or attach the video by itself. If the agent chat supports file attachments, attach the ${videoFormat} file separately in that chat. If it does not, tell the agent how you are providing the file instead of assuming the paste transferred it.`,
       '',
       'Instructions:',
       instructions,
@@ -1080,6 +1091,7 @@
   elements.discardRecovery.addEventListener('click', discardRecovery);
   elements.snipModeSelect.addEventListener('change', saveSnipCapturePreferences);
   elements.snipDelaySelect.addEventListener('change', saveSnipCapturePreferences);
+  elements.outputFormatSelect.addEventListener('change', saveSnipCapturePreferences);
   elements.enableMic.addEventListener('click', enableMicrophoneAccess);
   elements.refreshMics.addEventListener('click', refreshMicrophones);
   elements.saveAs.addEventListener('click', saveVideoAs);

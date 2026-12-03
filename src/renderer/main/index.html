@@ -88,14 +88,24 @@
             </button>
           </div>
 
-          <div class="option-row">
-            <label for="fps-select" class="row-label">Frame rate</label>
-            <select id="fps-select" class="hud-select compact-select">
-              <option value="15">15 fps</option>
-              <option value="20" selected>20 fps</option>
-              <option value="24">24 fps</option>
-              <option value="30">30 fps</option>
-            </select>
+          <div class="snip-option-grid">
+            <div class="option-row stacked-option">
+              <label for="fps-select" class="row-label">Frame rate</label>
+              <select id="fps-select" class="hud-select compact-select">
+                <option value="15">15 fps</option>
+                <option value="20" selected>20 fps</option>
+                <option value="24">24 fps</option>
+                <option value="30">30 fps</option>
+              </select>
+            </div>
+            <div class="option-row stacked-option">
+              <label for="output-format-select" class="row-label">Video format</label>
+              <select id="output-format-select" class="hud-select compact-select">
+                <option value="mp4" selected>MP4</option>
+                <option value="webm">WebM</option>
+                <option value="both">Both</option>
+              </select>
+            </div>
           </div>
 
           <div class="snip-option-grid">
@@ -131,7 +141,7 @@
 
         <section id="result-card" class="video-review-content hidden" aria-label="Video review">
           <video id="preview" controls playsinline></video>
-          <div class="path-row"><span>Saved MP4</span><code id="video-path" title="No file yet">No file yet</code></div>
+          <div class="path-row"><span>Saved video</span><code id="video-path" title="No file yet">No file yet</code></div>
           <div class="quick-actions video-file-actions">
             <button id="save-as" type="button">Save copy as…</button>
             <button id="open-folder" type="button">Open folder</button>

@@ -435,6 +435,10 @@ function normalizeSnipCaptureOptions(rawOptions = {}) {
   return { mode, delayMs };
 }
 
+function normalizeOutputFormat(value) {
+  return ['mp4', 'webm', 'both'].includes(value) ? value : 'mp4';
+}
+
 function fullscreenRegionAtCursor() {
   const point = screen.getCursorScreenPoint();
   const display = screen.getDisplayNearestPoint(point);
@@ -797,9 +801,10 @@ async function createAgentBundle(rawOptions = {}) {
   const mediaMetadata = { type };
 
   if (type === 'video') {
-    sourcePath = activeSession && (activeSession.finalPath || activeSession.mp4Path);
-    if (!sourcePath || !fs.existsSync(sourcePath)) throw new Error('There is no completed MP4 recording to bundle.');
-    mediaFileName = 'recording.mp4';
+    sourcePath = activeSession && (activeSession.finalPath || activeSession.mp4Path || activeSession.webmPath);
+    if (!sourcePath || !fs.existsSync(sourcePath)) throw new Error('There is no completed video recording to bundle.');
+    const videoExtension = path.extname(sourcePath).toLowerCase() === '.webm' ? '.webm' : '.mp4';
+    mediaFileName = 'recording' + videoExtension;
     mediaMetadata.durationMs = activeSession.stopResult ? activeSession.stopResult.durationMs || 0 : 0;
     mediaMetadata.region = activeSession.region || null;
     mediaMetadata.warnings = activeSession.stopResult ? activeSession.stopResult.warnings || [] : [];
@@ -819,6 +824,11 @@ async function createAgentBundle(rawOptions = {}) {
   await ensureDirectory(bundlePath);
   const mediaPath = path.join(bundlePath, mediaFileName);
   await fsp.copyFile(sourcePath, mediaPath);
+  let secondaryWebmFileName = null;
+  if (type === 'video' && activeSession && activeSession.webmPath && path.resolve(activeSession.webmPath) !== path.resolve(sourcePath) && fs.existsSync(activeSession.webmPath)) {
+    secondaryWebmFileName = 'recording.webm';
+    await fsp.copyFile(activeSession.webmPath, path.join(bundlePath, secondaryWebmFileName));
+  }
 
   const promptText = typeof rawOptions.prompt === 'string' ? rawOptions.prompt.slice(0, 120000) : '';
   const instructions = typeof rawOptions.instructions === 'string' ? rawOptions.instructions.slice(0, 60000) : '';
@@ -837,6 +847,7 @@ async function createAgentBundle(rawOptions = {}) {
     createdAt: createdAt.toISOString(),
     sourcePath,
     mediaFileName,
+    secondaryWebmFileName,
     frameCount: framePaths.length,
     warnings,
     ...mediaMetadata,
@@ -1398,20 +1409,73 @@ async function repeatLastCapture(rawOptions = {}) {
   }
 }
 
-async function promoteMp4(session) {
-  if (!session.mp4Path) throw new Error('No MP4 file has been produced yet.');
-  const videosDirectory = await ensureDirectory(getVideoDirectory());
-  const targetPath = uniqueFilePath(videosDirectory, `Vibecorder ${makeTimestamp(session.createdAt)}`, '.mp4');
-  try {
-    await fsp.copyFile(session.mp4Path, targetPath);
-    session.finalPath = targetPath;
-    session.autoSaved = true;
-    session.autoSaveError = null;
-  } catch (error) {
-    session.finalPath = session.mp4Path;
-    session.autoSaved = false;
-    session.autoSaveError = serializeError(error);
+async function convertCaptureToWebm(inputPath, outputPath) {
+  await runFfmpeg([
+    '-hide_banner',
+    '-y',
+    '-i', inputPath,
+    '-c:v', 'libvpx-vp9',
+    '-crf', '34',
+    '-b:v', '0',
+    '-pix_fmt', 'yuv420p',
+    '-c:a', 'libopus',
+    '-b:a', '128k',
+    outputPath,
+  ]);
+}
+
+async function prepareWebmSource(session) {
+  if ((session.captureExtension || '').toLowerCase() === '.webm') return session.capturePath;
+  if (!session.webmCapturePath) session.webmCapturePath = path.join(session.directory, 'recording.webm');
+  if (!fs.existsSync(session.webmCapturePath) || fs.statSync(session.webmCapturePath).size === 0) {
+    await convertCaptureToWebm(session.capturePath, session.webmCapturePath);
   }
+  return session.webmCapturePath;
+}
+
+async function promoteVideoOutputs(session) {
+  const outputFormat = normalizeOutputFormat(session.options && session.options.outputFormat);
+  const videosDirectory = await ensureDirectory(getVideoDirectory());
+  const baseName = `Vibecorder ${makeTimestamp(session.createdAt)}`;
+  const copyFailures = [];
+  let mp4FinalPath = null;
+  let webmFinalPath = null;
+
+  async function copyOutput(sourcePath, extension) {
+    const targetPath = uniqueFilePath(videosDirectory, baseName, extension);
+    try {
+      await fsp.copyFile(sourcePath, targetPath);
+      return targetPath;
+    } catch (error) {
+      copyFailures.push(serializeError(error));
+      return sourcePath;
+    }
+  }
+
+  if (outputFormat !== 'webm' && session.mp4Path) {
+    mp4FinalPath = await copyOutput(session.mp4Path, '.mp4');
+  }
+
+  if (outputFormat !== 'mp4' && session.capturePath) {
+    try {
+      const webmSource = await prepareWebmSource(session);
+      if (webmSource && fs.existsSync(webmSource) && fs.statSync(webmSource).size > 0) {
+        webmFinalPath = await copyOutput(webmSource, '.webm');
+      }
+    } catch (error) {
+      copyFailures.push('WebM export failed: ' + serializeError(error));
+    }
+  }
+
+  if (outputFormat === 'webm') session.finalPath = webmFinalPath;
+  else if (outputFormat === 'both') session.finalPath = mp4FinalPath || webmFinalPath;
+  else session.finalPath = mp4FinalPath;
+
+  session.webmPath = webmFinalPath;
+  session.outputFormat = outputFormat;
+  session.autoSaved = Boolean(session.finalPath) && copyFailures.length === 0;
+  session.autoSaveError = copyFailures.length ? copyFailures.join('; ') : null;
+  if (!session.finalPath) throw new Error('No usable video output file was produced. The original capture remains in the temporary session folder.');
 }
 
 async function finalizeStoppedSession(session, stopResult) {
@@ -1435,27 +1499,35 @@ async function finalizeStoppedSession(session, stopResult) {
   }
   await persistRecoveryMetadata(session);
 
-  session.mp4Path = path.join(session.directory, 'recording.mp4');
-  if (extension.toLowerCase() === '.mp4') {
-    await fsp.copyFile(session.capturePath, session.mp4Path);
+  const outputFormat = normalizeOutputFormat(session.options && session.options.outputFormat);
+  session.outputFormat = outputFormat;
+  if (outputFormat === 'webm') {
+    session.mp4Path = null;
     session.converted = false;
     session.conversionError = null;
   } else {
-    try {
-      await convertCaptureToMp4(session.capturePath, session.mp4Path);
-      session.converted = true;
-      session.conversionError = null;
-    } catch (error) {
-      session.mp4Path = null;
+    session.mp4Path = path.join(session.directory, 'recording.mp4');
+    if (extension.toLowerCase() === '.mp4') {
+      await fsp.copyFile(session.capturePath, session.mp4Path);
       session.converted = false;
-      session.conversionError = serializeError(error);
+      session.conversionError = null;
+    } else {
+      try {
+        await convertCaptureToMp4(session.capturePath, session.mp4Path);
+        session.converted = true;
+        session.conversionError = null;
+      } catch (error) {
+        session.mp4Path = null;
+        session.converted = false;
+        session.conversionError = serializeError(error);
+      }
     }
   }
 
-  if (session.mp4Path) await promoteMp4(session);
+  await promoteVideoOutputs(session);
   session.state = 'ready';
   session.finishedAt = new Date();
-  if (session.mp4Path && session.autoSaved) await removeRecoveryMetadata(session.directory);
+  if (session.finalPath && session.autoSaved) await removeRecoveryMetadata(session.directory);
   else await persistRecoveryMetadata(session);
   closeControlWindow();
   showMainWindow();
@@ -1473,6 +1545,8 @@ function sessionPayload(session) {
     videoPath: finalPath,
     fileUrl: finalPath ? pathToFileURL(finalPath).href : null,
     mp4Path: session.mp4Path || null,
+    webmPath: session.webmPath || null,
+    outputFormat: session.outputFormat || normalizeOutputFormat(session.options && session.options.outputFormat),
     capturePath: session.capturePath || null,
     captureExtension: session.captureExtension || null,
     autoSaved: Boolean(session.autoSaved),
@@ -1519,12 +1593,16 @@ async function startRecording(region, rawOptions = {}) {
       systemAudio: Boolean(rawOptions.systemAudio),
       micDeviceId: typeof rawOptions.micDeviceId === 'string' ? rawOptions.micDeviceId : '',
       fps,
+      outputFormat: normalizeOutputFormat(rawOptions.outputFormat),
     },
     state: 'starting',
     createdAt: new Date(),
     capturePath: null,
     captureExtension: null,
     mp4Path: null,
+    webmPath: null,
+    webmCapturePath: null,
+    outputFormat: normalizeOutputFormat(rawOptions.outputFormat),
     finalPath: null,
     autoSaved: false,
     autoSaveError: null,
@@ -1879,8 +1957,8 @@ function registerIpcHandlers() {
 
   ipcMain.handle('video:copy-file', async (event) => {
     if (!isMainWindowSender(event)) throw new Error('Video files can only be copied from the Vibecorder window.');
-    const target = activeSession && (activeSession.finalPath || activeSession.mp4Path);
-    if (!target || !fs.existsSync(target)) throw new Error('There is no completed MP4 recording to copy.');
+    const target = activeSession && (activeSession.finalPath || activeSession.mp4Path || activeSession.webmPath);
+    if (!target || !fs.existsSync(target)) throw new Error('There is no completed video recording to copy.');
     await copyFilePathsToClipboard([target]);
     return true;
   });
@@ -1891,21 +1969,24 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('video:save-as', async () => {
-    if (!activeSession || !activeSession.mp4Path) throw new Error('There is no completed MP4 recording to save.');
+    const sourcePath = activeSession && (activeSession.finalPath || activeSession.mp4Path || activeSession.webmPath);
+    if (!activeSession || !sourcePath) throw new Error('There is no completed video recording to save.');
+    const extension = path.extname(sourcePath).toLowerCase() === '.webm' ? '.webm' : '.mp4';
+    const formatName = extension === '.webm' ? 'WebM' : 'MP4';
     const defaultDirectory = getVideoDirectory();
     const fallbackName = `Vibecorder ${makeTimestamp(activeSession.createdAt)}`;
-    const defaultPath = defaultCopyPath(activeSession.finalPath || activeSession.mp4Path, defaultDirectory, fallbackName, '.mp4');
+    const defaultPath = defaultCopyPath(sourcePath, defaultDirectory, fallbackName, extension);
     const result = await dialog.showSaveDialog(mainWindow, {
-      title: 'Save a copy of the recording as MP4',
+      title: 'Save a copy of the recording as ' + formatName,
       defaultPath,
-      filters: [{ name: 'MP4 video', extensions: ['mp4'] }],
+      filters: [{ name: formatName + ' video', extensions: [extension.slice(1)] }],
     });
     if (result.canceled || !result.filePath) return { cancelled: true, path: activeSession.finalPath };
 
     let targetPath = result.filePath;
-    if (!targetPath.toLowerCase().endsWith('.mp4')) targetPath += '.mp4';
-    if (path.resolve(targetPath) !== path.resolve(activeSession.mp4Path)) {
-      await fsp.copyFile(activeSession.mp4Path, targetPath);
+    if (!targetPath.toLowerCase().endsWith(extension)) targetPath += extension;
+    if (path.resolve(targetPath) !== path.resolve(sourcePath)) {
+      await fsp.copyFile(sourcePath, targetPath);
     }
     activeSession.finalPath = targetPath;
     activeSession.autoSaved = true;
@@ -1926,12 +2007,15 @@ function registerIpcHandlers() {
   ipcMain.handle('video:retry-finalize', async () => {
     if (!activeSession || !activeSession.capturePath) throw new Error('There is no captured recording to convert.');
     if (activeSession.mp4Path) return sessionPayload(activeSession);
+    if (normalizeOutputFormat(activeSession.options && activeSession.options.outputFormat) === 'webm') {
+      throw new Error('WebM recordings do not require MP4 conversion.');
+    }
     activeSession.mp4Path = path.join(activeSession.directory, 'recording.mp4');
     try {
       await convertCaptureToMp4(activeSession.capturePath, activeSession.mp4Path);
       activeSession.converted = true;
       activeSession.conversionError = null;
-      await promoteMp4(activeSession);
+      await promoteVideoOutputs(activeSession);
       if (activeSession.autoSaved) await removeRecoveryMetadata(activeSession.directory);
       else await persistRecoveryMetadata(activeSession);
       const payload = sessionPayload(activeSession);

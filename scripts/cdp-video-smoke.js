@@ -12,6 +12,8 @@ const {
 } = require('./cdp-test-utils');
 
 async function main() {
+  const outputFormat = ['mp4', 'webm', 'both'].includes(process.env.VIBECORDER_OUTPUT_FORMAT) ? process.env.VIBECORDER_OUTPUT_FORMAT : 'mp4';
+  const expectedExtension = outputFormat === 'webm' ? '.webm' : '.mp4';
   const initialTargets = await listPageTargets();
   const mainTarget = initialTargets.find((target) => target.url.includes('/renderer/main/index.html'));
   if (!mainTarget) throw new Error('Could not find the Vibecorder main window target.');
@@ -30,7 +32,7 @@ async function main() {
       `document.readyState === 'complete' && !!document.getElementById('new-recording')`,
     ));
 
-    await evaluate(mainConnection, `document.getElementById('new-recording').click(); true`);
+    await evaluate(mainConnection, `(()=>{const select=document.getElementById('output-format-select');select.value='${outputFormat}';select.dispatchEvent(new Event('change'));document.getElementById('new-recording').click();return true})()`);
 
     const overlayChoice = await waitFor('selection overlay windows', async () => {
       const targets = await listPageTargets();
@@ -118,7 +120,7 @@ async function main() {
         innerWidth: window.innerWidth,
         innerHeight: window.innerHeight,
       })`);
-      return !state.hidden && state.path.endsWith('.mp4') && state.src && state.modeVideo ? state : null;
+      return !state.hidden && state.path.endsWith(expectedExtension) && state.src && state.modeVideo ? state : null;
     }, 20000, 250);
 
     if (!fs.existsSync(domState.path)) throw new Error(`Video file does not exist: ${domState.path}`);
@@ -148,7 +150,7 @@ async function main() {
       throw new Error(`Video repeat geometry ${repeatState.region.width}x${repeatState.region.height} did not match the original selection ${width}x${height}`);
     }
 
-    const repeatStart = await evaluate(mainConnection, `window.vibecorder.repeatLastCapture({ microphone: false, systemAudio: false, micDeviceId: '', fps: 20 })`, 20000);
+    const repeatStart = await evaluate(mainConnection, `window.vibecorder.repeatLastCapture({ microphone: false, systemAudio: false, micDeviceId: '', fps: 20, outputFormat: '${outputFormat}' })`, 20000);
     if (!repeatStart.started || !repeatStart.repeated) throw new Error(`Repeat-last-capture did not start a repeated video: ${JSON.stringify(repeatStart)}`);
     const repeatedControlTarget = await waitFor('repeated recording control window', async () => {
       const targets = await listPageTargets();
@@ -170,7 +172,7 @@ async function main() {
         hidden: document.getElementById('result-card').classList.contains('hidden'),
         modeVideo: document.body.classList.contains('mode-video'),
       })`);
-      return !state.hidden && state.modeVideo && state.path.endsWith('.mp4') && state.path !== domState.path ? state : null;
+      return !state.hidden && state.modeVideo && state.path.endsWith(expectedExtension) && state.path !== domState.path ? state : null;
     }, 20000, 250);
     if (!fs.existsSync(repeatedVideoState.path) || fs.statSync(repeatedVideoState.path).size <= 0) {
       throw new Error(`Repeated video file is missing or empty: ${repeatedVideoState.path}`);
@@ -180,6 +182,7 @@ async function main() {
     console.log(JSON.stringify({
       ok: true,
       path: domState.path,
+      outputFormat,
       videoBytes,
       readyState: domState.readyState,
       windowSize: { width: domState.innerWidth, height: domState.innerHeight },

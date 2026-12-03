@@ -47,7 +47,7 @@ The ffmpeg executable is configured to be unpacked from the ASAR archive so the 
 
 1. Open Vibecorder. The compact HUD starts as a small capture strip; expand **Capture settings** only when you need microphone, system-audio, or frame-rate options.
 2. Optionally expand **Capture settings** and enable microphone and/or system audio. These choices are independent of post-capture dictation.
-3. Choose a microphone and frame rate.
+3. Choose a microphone, frame rate, and video output format: MP4, WebM, or Both. MP4 remains the compatibility-oriented default; WebM can be useful in browser or AI-video pipelines.
 4. Click **New recording** for video or **New snip** for a screenshot. After a successful capture, **Repeat last capture** can reuse the same capture type and rectangle without dragging again.
 5. Choose the snip mode in **Capture settings**: Rectangle, Window, or Full screen, with an optional 3/5/10-second preparation delay. Rectangle snips use the normal drag overlay; window snips capture the clicked visible window; fullscreen snips capture the monitor under the cursor. Cross-monitor rectangles are supported for video; screenshots are captured from one physical monitor at a time.
 6. Use the keyboard button in the title bar to configure global shortcuts. Defaults are Ctrl+Shift+R for recording, Ctrl+Shift+S for snips, Ctrl+Shift+X for repeat, Ctrl+Shift+P for pause/resume, and Ctrl+Shift+O for stop. Shortcuts can be changed, cleared individually, or reset to defaults; they are suspended while being edited.
@@ -65,6 +65,7 @@ The ffmpeg executable is configured to be unpacked from the ASAR archive so the 
 - Missing/unavailable microphones disable microphone selection where detectable. If microphone capture fails at recording start, screen recording continues and the warning is shown after stopping.
 - Missing system-audio loopback does not abort video capture; a warning is shown.
 - Video chunks are streamed to a temporary file during recording instead of accumulated only in memory, and each chunk is flushed to disk as a crash-durability measure.
+- WebM output uses the streamable capture directly when possible and converts fallback MP4 captures when necessary. **Both** auto-saves same-timestamp MP4 and WebM files, with MP4 remaining the primary preview/copy target.
 - Incomplete recording sessions include recovery metadata. On the next launch, Vibecorder shows a compact recovery banner with **Recover** and confirmation-based **Discard** actions.
 - Recovered videos are converted best-effort to MP4 and auto-saved with a `Recovered-Vibecorder` filename prefix. Because a crash can truncate the final chunk, the end of a recovered recording may be missing.
 - Completed captures are retained in the temporary session directory even if MP4 conversion, auto-save, or Save As fails.

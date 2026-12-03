@@ -49,7 +49,7 @@ Add configurable keyboard shortcuts for common actions:
 
 Hotkeys should be removable or configurable because they can conflict with other applications.
 
-### 6. Optional WebM export
+### 6. ~~Optional WebM export~~ — implemented
 
 Add an output-format choice:
 

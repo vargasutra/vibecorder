@@ -57,7 +57,9 @@ This document describes the features currently implemented in Vibecorder.
 
 - Streamable WebM capture is preferred so incomplete recordings retain usable incremental data after a crash.
 - MP4 capture remains a fallback when WebM capture is unavailable.
-- Normal captures are automatically converted to final H.264/AAC MP4 files through bundled `ffmpeg`.
+- Normal captures are automatically converted to final H.264/AAC MP4 files through bundled `ffmpeg` when MP4 output is selected.
+- Optional WebM output can be selected instead of MP4, or **Both** can auto-save same-timestamp MP4 and WebM copies. WebM captures use the streamable recording directly when available and ffmpeg conversion for fallback MP4 captures.
+- Video prompts, file copying, save-copy behavior, preview, and agent bundles adapt to the primary output extension; bundles can include the secondary WebM when Both is selected.
 - Recording chunks are written continuously to disk instead of being held only in memory, with each chunk explicitly flushed for crash durability.
 - Temporary capture files are retained when conversion or automatic saving fails.
 - Retry action is available for failed MP4 conversion.
