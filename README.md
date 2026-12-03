@@ -19,7 +19,7 @@ Requirements:
 - Node.js 20 or newer and npm 10 or newer
 
 ```powershell
-cd "B:\Google Drive\Devin\vibecorder"
+cd "...\vibecorder"
 npm install
 npm start
 ```
