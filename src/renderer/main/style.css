@@ -656,6 +656,9 @@ code {
   cursor: pointer;
 }
 
+.video-file-actions { grid-template-columns: repeat(3, 1fr); }
+.video-file-actions button { font-size: 9.6px !important; padding: 0 3px; }
+
 .quick-actions button {
   height: 27px;
   font-size: 10.8px;
@@ -780,9 +783,28 @@ body.mode-snip .prompt-card:not(.hidden) { display: flex; }
   user-select: text;
 }
 
-.copy-prompt-btn {
+.handoff-actions {
   flex: 0 0 34px;
+  display: grid;
+  grid-template-columns: 0.86fr 1.35fr;
+  gap: 7px;
+}
+
+.agent-bundle-btn {
+  border: 1px solid rgba(96,165,250,.26);
+  border-radius: 10px;
+  background: rgba(59,130,246,.12);
+  color: #bfdbfe;
+  font-size: 11.4px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.agent-bundle-btn:hover:not(:disabled) { background: rgba(59,130,246,.2); }
+.agent-bundle-btn:disabled { opacity: .5; cursor: default; }
+
+.copy-prompt-btn {
   width: 100%;
+  height: 34px;
   border: 0;
   border-radius: 10px;
   background: linear-gradient(135deg, var(--accent-blue), var(--accent-indigo));

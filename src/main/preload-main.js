@@ -15,6 +15,8 @@ contextBridge.exposeInMainWorld('vibecorder', {
   copySnipImage: () => ipcRenderer.invoke('snip:copy-image'),
   openSnipEditor: () => ipcRenderer.invoke('editor:open'),
   saveVideoAs: () => ipcRenderer.invoke('video:save-as'),
+  copyVideoFile: () => ipcRenderer.invoke('video:copy-file'),
+  createAgentBundle: (options) => ipcRenderer.invoke('agent:create-bundle', options),
   openVideoFolder: () => ipcRenderer.invoke('video:open-folder'),
   retryFinalize: () => ipcRenderer.invoke('video:retry-finalize'),
   copyPrompt: (text) => ipcRenderer.invoke('prompt:copy', text),

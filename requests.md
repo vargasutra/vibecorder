@@ -15,30 +15,21 @@ Vibecorder now scans temporary recording folders for incomplete sessions at star
 
 This is especially important after a system crash, power loss, or unexpected application termination. Recovery remains best-effort because severe crashes can truncate critical video data.
 
-### 2. Copy video file button
+### 2. Copy video file button — implemented
 
-Add a button that copies the actual video file to the Windows clipboard, separate from copying the text prompt.
+The compact video-review state includes a **Copy video file** action that places the finalized MP4 on the Windows file-drop clipboard. It can then be pasted into Explorer or compatible chat/file tools independently of **Copy Agent Prompt**.
 
-Possible actions:
+### 3. Agent-ready bundle export — implemented
 
-- **Copy prompt**
-- **Copy video file**
-- Optional combined action: **Copy prompt and video path**
+The **Agent bundle** action creates a timestamped export folder and sibling zip archive under `DocumentsVibecorder Agent Bundles` containing:
 
-This would make it easier to paste the recording into Explorer, chat applications, or other tools.
+- The final MP4 video or PNG screenshot
+- The generated prompt as `prompt.md`
+- The dictated/transcribed or manually edited instructions as `instructions.txt`
+- First/middle/last extracted video frames where applicable
+- Metadata such as capture type, resolution, duration, paths, warnings, and export time
 
-### 3. Agent-ready bundle export
-
-Add an export mode that creates a folder or zip archive containing everything an AI agent might need:
-
-- The final video
-- The generated prompt
-- The dictated/transcribed instructions as a text file
-- Several extracted video frames as images
-- Optional first/middle/last thumbnails
-- Metadata such as duration, resolution, frame rate, recording time, and warnings
-
-This would help when a chat accepts images but not video, or when video processing fails.
+This supports chats that accept archives or images but not video, and makes visual evidence portable across agent tools.
 
 ### 4. Repeat last region
 

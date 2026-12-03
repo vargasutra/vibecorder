@@ -156,6 +156,8 @@ assert.ok(mainHtml.includes('id="repeat-last"'), 'main UI is missing repeat-last
 assert.ok(mainHtml.includes('id="hotkey-popover"'), 'main UI is missing the hotkey configuration popover');
 assert.ok(mainHtml.includes('id="reset-hotkeys"'), 'main UI is missing hotkey reset controls');
 assert.ok(mainHtml.includes('id="annotate-snip"'), 'main UI is missing the snip annotation editor button');
+assert.ok(mainHtml.includes('id="copy-video-file"'), 'main UI is missing the copy-video-file action');
+assert.ok(mainHtml.includes('id="agent-bundle"'), 'main UI is missing the agent-bundle export action');
 const mainIds = [...mainHtml.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
 assert.strictEqual(new Set(mainIds).size, mainIds.length, 'main UI contains duplicate element IDs');
 
@@ -190,6 +192,8 @@ assert.ok(mainProcess.includes("ipcMain.handle('ui:repeat-last-capture'"), 'main
 assert.ok(mainProcess.includes("ipcMain.handle('hotkeys:set'"), 'main process hotkey configuration IPC is missing');
 assert.ok(mainProcess.includes('performGlobalControlHotkey'), 'main process recording-control hotkey actions are missing');
 assert.ok(mainProcess.includes("ipcMain.handle('editor:open'") && mainProcess.includes('finishAnnotatedSnip'), 'main process snip annotation editor IPC is missing');
+assert.ok(mainProcess.includes("ipcMain.handle('video:copy-file'") && mainProcess.includes('copyFilePathsToClipboard'), 'main process video file clipboard IPC is missing');
+assert.ok(mainProcess.includes('createAgentBundle') && mainProcess.includes('extractVideoFramesForBundle') && mainProcess.includes('Compress-Archive'), 'main process agent-ready bundle export is missing');
 
 const overlayRenderer = fs.readFileSync(path.join(root, 'src/renderer/overlay/overlay.js'), 'utf8');
 assert.ok(overlayRenderer.includes("config.mode === 'snip'"), 'selection overlay must distinguish snip and recording instructions');
@@ -210,6 +214,7 @@ assert.ok(preloadMain.includes('getRecoveryState') && preloadMain.includes('reco
 assert.ok(preloadMain.includes('repeatLastCapture') && preloadMain.includes('getRepeatState'), 'main preload does not expose repeat-last-capture');
 assert.ok(preloadMain.includes('getHotkeyState') && preloadMain.includes('setHotkey') && preloadMain.includes('resetHotkeys'), 'main preload does not expose configurable hotkeys');
 assert.ok(preloadMain.includes('openSnipEditor'), 'main preload does not expose the snip annotation editor');
+assert.ok(preloadMain.includes('copyVideoFile') && preloadMain.includes('createAgentBundle'), 'main preload does not expose capture handoff actions');
 
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 assert.strictEqual(packageJson.build.disableAsarIntegrity, true, 'Windows packaging must skip the ASAR integrity resource update that breaks the packaged renderer');

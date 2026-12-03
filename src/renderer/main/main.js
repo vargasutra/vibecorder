@@ -40,6 +40,7 @@
     preview: document.getElementById('preview'),
     videoPath: document.getElementById('video-path'),
     saveAs: document.getElementById('save-as'),
+    copyVideoFile: document.getElementById('copy-video-file'),
     openFolder: document.getElementById('open-folder'),
     retryConvert: document.getElementById('retry-convert'),
     recordingWarnings: document.getElementById('recording-warnings'),
@@ -59,6 +60,7 @@
     instructions: document.getElementById('instructions'),
     promptPreview: document.getElementById('prompt-preview'),
     copyPrompt: document.getElementById('copy-prompt'),
+    agentBundle: document.getElementById('agent-bundle'),
   };
 
   let currentRecording = null;
@@ -403,6 +405,7 @@
     const hasVideo = currentEvidenceType === 'video' && currentRecording && currentRecording.videoPath;
     const hasSnip = currentEvidenceType === 'snip' && currentSnip && currentSnip.imagePath;
     elements.copyPrompt.disabled = !(hasVideo || hasSnip);
+    elements.agentBundle.disabled = !(hasVideo || hasSnip);
   }
 
   function updateRecording(payload) {
@@ -420,11 +423,13 @@
       elements.videoPath.title = payload.videoPath;
       elements.saveAs.disabled = false;
       elements.openFolder.disabled = false;
+      elements.copyVideoFile.disabled = false;
     } else {
       elements.preview.removeAttribute('src');
       elements.videoPath.textContent = payload.capturePath ? `MP4 unavailable; capture preserved at ${payload.capturePath}` : 'No MP4 file yet';
       elements.videoPath.title = elements.videoPath.textContent;
       elements.saveAs.disabled = true;
+      elements.copyVideoFile.disabled = true;
     }
 
     elements.retryConvert.classList.toggle('hidden', !payload.conversionError);
@@ -972,6 +977,35 @@
     }
   }
 
+  async function copyVideoFile() {
+    try {
+      await api.copyVideoFile();
+      setStatus('Video file copied. You can paste it into Explorer or a chat that accepts file pastes.', 'ok');
+    } catch (error) {
+      setStatus('Could not copy the video file: ' + errorText(error), 'error');
+    }
+  }
+
+  async function createAgentBundle() {
+    updatePromptPreview();
+    elements.agentBundle.disabled = true;
+    setStatus('Creating an agent-ready bundle…', 'busy');
+    try {
+      const result = await api.createAgentBundle({
+        type: currentEvidenceType,
+        prompt: elements.promptPreview.value,
+        instructions: elements.instructions.value,
+      });
+      const frames = result.frameCount ? ' with ' + result.frameCount + ' extracted frame(s)' : '';
+      const zip = result.zipPath ? ' Zip created.' : ' Zip creation failed, but the folder is available.';
+      setStatus('Agent bundle created' + frames + '.' + zip, result.zipPath || !result.warnings.length ? 'ok' : 'error');
+    } catch (error) {
+      setStatus('Could not create the agent bundle: ' + errorText(error), 'error');
+    } finally {
+      updateCopyPromptState();
+    }
+  }
+
   async function copyPrompt() {
     updatePromptPreview();
     try {
@@ -1016,6 +1050,7 @@
   elements.refreshMics.addEventListener('click', refreshMicrophones);
   elements.saveAs.addEventListener('click', saveVideoAs);
   elements.openFolder.addEventListener('click', openVideoFolder);
+  elements.copyVideoFile.addEventListener('click', copyVideoFile);
   elements.retryConvert.addEventListener('click', retryConversion);
   elements.copyImage.addEventListener('click', copySnipImage);
   elements.annotateSnip.addEventListener('click', openSnipEditor);
@@ -1027,6 +1062,7 @@
   });
   elements.retryTranscription.addEventListener('click', retryTranscription);
   elements.copyPrompt.addEventListener('click', copyPrompt);
+  elements.agentBundle.addEventListener('click', createAgentBundle);
   elements.instructions.addEventListener('input', updatePromptPreview);
   navigator.mediaDevices && navigator.mediaDevices.addEventListener && navigator.mediaDevices.addEventListener('devicechange', refreshMicrophones);
   api.onEvent(handleApplicationEvent);

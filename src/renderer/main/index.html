@@ -112,9 +112,10 @@
         <section id="result-card" class="video-review-content hidden" aria-label="Video review">
           <video id="preview" controls playsinline></video>
           <div class="path-row"><span>Saved MP4</span><code id="video-path" title="No file yet">No file yet</code></div>
-          <div class="quick-actions">
+          <div class="quick-actions video-file-actions">
             <button id="save-as" type="button">Save copy as…</button>
             <button id="open-folder" type="button">Open folder</button>
+            <button id="copy-video-file" type="button">Copy video file</button>
           </div>
           <button id="retry-convert" class="hidden retry-btn" type="button">Retry MP4 conversion</button>
           <div id="recording-warnings" class="warnings"></div>
@@ -150,10 +151,13 @@
           </details>
         </section>
 
-        <button type="button" id="copy-prompt" class="copy-prompt-btn" disabled>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-          Copy Agent Prompt
-        </button>
+        <div class="handoff-actions">
+          <button type="button" id="agent-bundle" class="agent-bundle-btn" disabled>Agent bundle</button>
+          <button type="button" id="copy-prompt" class="copy-prompt-btn" disabled>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            Copy Agent Prompt
+          </button>
+        </div>
       </section>
     </main>
 

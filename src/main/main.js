@@ -172,8 +172,9 @@ function resizeMainWindowForHudState(rawState) {
   const size = HUD_SIZES[key];
   if (!size) return false;
 
-  if (currentHudSizeKey !== key) {
-    currentHudSizeKey = key;
+  const currentSize = mainWindow.getContentSize();
+  currentHudSizeKey = key;
+  if (currentSize[0] !== size.width || currentSize[1] !== size.height) {
     mainWindow.setContentSize(size.width, size.height);
     keepMainWindowWithinWorkArea();
   }
@@ -574,6 +575,182 @@ function runFfmpeg(args) {
       else reject(new Error(`ffmpeg exited with code ${code}: ${stderr.trim() || 'no error output'}`));
     });
   });
+}
+
+function runWindowsPowerShell(script, timeoutMs = 15000) {
+  return new Promise((resolve, reject) => {
+    const encoded = Buffer.from(script, 'utf16le').toString('base64');
+    const child = spawn('powershell', ['-NoProfile', '-Sta', '-EncodedCommand', encoded], { windowsHide: true });
+    let stdout = '';
+    let stderr = '';
+    const timeout = setTimeout(() => {
+      child.kill();
+      reject(new Error('Windows clipboard/file operation timed out.'));
+    }, timeoutMs);
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk.toString();
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk.toString();
+    });
+    child.once('error', (error) => {
+      clearTimeout(timeout);
+      reject(error);
+    });
+    child.once('close', (code) => {
+      clearTimeout(timeout);
+      if (code === 0) resolve(stdout.trim());
+      else reject(new Error(stderr.trim() || stdout.trim() || 'PowerShell operation failed.'));
+    });
+  });
+}
+
+function powerShellSingleQuoted(value) {
+  return "'" + String(value).replace(/'/g, "''") + "'";
+}
+
+async function copyFilePathsToClipboard(filePaths) {
+  const paths = Array.isArray(filePaths) ? filePaths.filter(Boolean) : [];
+  if (!paths.length) throw new Error('There is no file to copy.');
+  for (const filePath of paths) await fsp.access(filePath);
+  const pathList = paths.map(powerShellSingleQuoted).join(', ');
+  await runWindowsPowerShell(
+    'Add-Type -AssemblyName System.Windows.Forms; '
+    + '$files = New-Object System.Collections.Specialized.StringCollection; '
+    + 'foreach ($item in @(' + pathList + ')) { [void]$files.Add($item) }; '
+    + '[System.Windows.Forms.Clipboard]::SetFileDropList($files)',
+    10000,
+  );
+}
+
+function uniqueDirectoryPath(parentDirectory, baseName) {
+  let candidate = path.join(parentDirectory, baseName);
+  let counter = 2;
+  while (fs.existsSync(candidate)) {
+    candidate = path.join(parentDirectory, baseName + ' (' + counter + ')');
+    counter += 1;
+  }
+  return candidate;
+}
+
+function getAgentBundleDirectory() {
+  try {
+    return path.join(app.getPath('documents'), 'Vibecorder Agent Bundles');
+  } catch (_error) {
+    return path.join(app.getPath('userData'), 'agent-bundles');
+  }
+}
+
+async function extractVideoFramesForBundle(videoPath, framesDirectory, durationMs) {
+  await ensureDirectory(framesDirectory);
+  const durationSeconds = Math.max(0.15, (Number(durationMs) || 1000) / 1000);
+  const times = [...new Set([
+    0,
+    Math.max(0, durationSeconds / 2),
+    Math.max(0, durationSeconds - 0.12),
+  ].map((value) => Number(value.toFixed(2))))];
+  const framePaths = [];
+  const warnings = [];
+  for (let index = 0; index < times.length; index += 1) {
+    const framePath = path.join(framesDirectory, 'frame-' + (index + 1) + '.png');
+    try {
+      await runFfmpeg([
+        '-hide_banner',
+        '-y',
+        '-ss', String(times[index]),
+        '-i', videoPath,
+        '-frames:v', '1',
+        '-q:v', '2',
+        framePath,
+      ]);
+      if (fs.existsSync(framePath) && fs.statSync(framePath).size > 0) framePaths.push(framePath);
+      else warnings.push('Frame ' + (index + 1) + ' did not produce image data.');
+    } catch (error) {
+      warnings.push('Frame ' + (index + 1) + ': ' + serializeError(error));
+    }
+  }
+  return { framePaths, warnings };
+}
+
+async function createZipArchive(directoryPath, zipPath) {
+  await runWindowsPowerShell(
+    'Compress-Archive -Path ' + powerShellSingleQuoted(path.join(directoryPath, '*'))
+    + ' -DestinationPath ' + powerShellSingleQuoted(zipPath) + ' -Force',
+    60000,
+  );
+}
+
+async function createAgentBundle(rawOptions = {}) {
+  const type = rawOptions.type === 'snip' ? 'snip' : 'video';
+  let sourcePath = null;
+  let mediaFileName = null;
+  const mediaMetadata = { type };
+
+  if (type === 'video') {
+    sourcePath = activeSession && (activeSession.finalPath || activeSession.mp4Path);
+    if (!sourcePath || !fs.existsSync(sourcePath)) throw new Error('There is no completed MP4 recording to bundle.');
+    mediaFileName = 'recording.mp4';
+    mediaMetadata.durationMs = activeSession.stopResult ? activeSession.stopResult.durationMs || 0 : 0;
+    mediaMetadata.region = activeSession.region || null;
+    mediaMetadata.warnings = activeSession.stopResult ? activeSession.stopResult.warnings || [] : [];
+    mediaMetadata.recovered = Boolean(activeSession.recovered);
+  } else {
+    sourcePath = activeSnip && activeSnip.filePath;
+    if (!sourcePath || !fs.existsSync(sourcePath)) throw new Error('There is no snip image to bundle.');
+    mediaFileName = 'screenshot.png';
+    mediaMetadata.width = activeSnip.width;
+    mediaMetadata.height = activeSnip.height;
+    mediaMetadata.region = activeSnip.region || null;
+  }
+
+  const createdAt = new Date();
+  const parentDirectory = await ensureDirectory(getAgentBundleDirectory());
+  const bundlePath = uniqueDirectoryPath(parentDirectory, 'Vibecorder Agent Bundle ' + makeTimestamp(createdAt));
+  await ensureDirectory(bundlePath);
+  const mediaPath = path.join(bundlePath, mediaFileName);
+  await fsp.copyFile(sourcePath, mediaPath);
+
+  const promptText = typeof rawOptions.prompt === 'string' ? rawOptions.prompt.slice(0, 120000) : '';
+  const instructions = typeof rawOptions.instructions === 'string' ? rawOptions.instructions.slice(0, 60000) : '';
+  await fsp.writeFile(path.join(bundlePath, 'prompt.md'), promptText + '\n', 'utf8');
+  await fsp.writeFile(path.join(bundlePath, 'instructions.txt'), instructions + '\n', 'utf8');
+
+  let framePaths = [];
+  const warnings = [];
+  if (type === 'video') {
+    const frameResult = await extractVideoFramesForBundle(sourcePath, path.join(bundlePath, 'frames'), mediaMetadata.durationMs);
+    framePaths = frameResult.framePaths;
+    warnings.push(...frameResult.warnings);
+  }
+
+  const metadata = {
+    createdAt: createdAt.toISOString(),
+    sourcePath,
+    mediaFileName,
+    frameCount: framePaths.length,
+    warnings,
+    ...mediaMetadata,
+  };
+  await writeJsonFile(path.join(bundlePath, 'metadata.json'), metadata);
+
+  let zipPath = null;
+  try {
+    zipPath = uniqueFilePath(parentDirectory, path.basename(bundlePath), '.zip');
+    await createZipArchive(bundlePath, zipPath);
+  } catch (error) {
+    warnings.push('Zip creation failed: ' + serializeError(error));
+    zipPath = null;
+    await writeJsonFile(path.join(bundlePath, 'metadata.json'), metadata);
+  }
+
+  shell.showItemInFolder(zipPath || bundlePath);
+  return {
+    bundlePath,
+    zipPath,
+    mediaPath,
+    frameCount: framePaths.length,
+    warnings,
+  };
 }
 
 async function convertCaptureToMp4(inputPath, outputPath) {
@@ -1557,6 +1734,19 @@ function registerIpcHandlers() {
     } else if (message.name === 'warning') {
       broadcastEvent('recording-warning', { sessionId: activeSession.id, ...message.data });
     }
+  });
+
+  ipcMain.handle('video:copy-file', async (event) => {
+    if (!isMainWindowSender(event)) throw new Error('Video files can only be copied from the Vibecorder window.');
+    const target = activeSession && (activeSession.finalPath || activeSession.mp4Path);
+    if (!target || !fs.existsSync(target)) throw new Error('There is no completed MP4 recording to copy.');
+    await copyFilePathsToClipboard([target]);
+    return true;
+  });
+
+  ipcMain.handle('agent:create-bundle', async (event, options) => {
+    if (!isMainWindowSender(event)) throw new Error('Agent bundles can only be created from the Vibecorder window.');
+    return createAgentBundle(options || {});
   });
 
   ipcMain.handle('video:save-as', async () => {

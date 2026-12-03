@@ -95,6 +95,14 @@ This document describes the features currently implemented in Vibecorder.
 - Clipboard copy is validated so empty prompts are not copied.
 - Designed for agent chats where the user pastes text first and attaches or pastes the capture separately when supported.
 
+## Capture handoff and agent bundles
+
+- **Copy video file** writes the finalized MP4 to the Windows file-drop clipboard so it can be pasted into Explorer or compatible chat/file tools.
+- **Agent bundle** creates a timestamped export folder plus a sibling zip archive under `Documents\Vibecorder Agent Bundles`.
+- Bundles include the final capture, generated `prompt.md`, raw `instructions.txt`, metadata JSON, and first/middle/last extracted PNG frames for videos.
+- Bundle export uses the currently edited prompt/instructions so manual corrections are included.
+- Export folders open in Explorer after creation while the zip remains available for upload-oriented workflows.
+
 ## Resilience and error handling
 
 - Canceling a selection returns to the main window without creating a recording.
