@@ -53,7 +53,7 @@ The ffmpeg executable is configured to be unpacked from the ASAR archive so the 
 6. Use the keyboard button in the title bar to configure global shortcuts. Defaults are Ctrl+Shift+R for recording, Ctrl+Shift+S for snips, Ctrl+Shift+X for repeat, Ctrl+Shift+P for pause/resume, and Ctrl+Shift+O for stop. Shortcuts can be changed, cleared individually, or reset to defaults; they are suspended while being edited.
 7. For video, use the small floating bar to **Pause**, **Resume**, or **Stop**. Drag the bar by its grip. The app positions/repositions it outside the selected rectangle where desktop space allows and marks it with Windows content protection so it is not included in the capture.
 8. For video, wait for MP4 finalization and preview the result in the compact video-review state. Vibecorder auto-saves a copy under `Videos\Vibecorder`. For a snip, preview the PNG in the compact snip-review state; Vibecorder auto-saves it under `Pictures\Vibecorder` and copies the image to the clipboard automatically.
-9. Use **Save as…** to choose a different location, **Open folder** to locate the capture, or **Copy image** to place a snip back on the clipboard.
+9. Use **Save copy as…** to rename the capture or choose a different folder without overwriting the automatic backup, **Open folder** to locate the capture, or **Copy image** to place a snip back on the clipboard.
 10. Click **Dictate** and speak. Click **Stop** when finished. The first transcription downloads the Whisper model, so it can take longer.
 11. Edit the transcribed text manually. If transcription fails, the WAV remains saved and **Retry transcription** is available.
 12. Optionally open **Preview final prompt**, review the generated text, and click **Copy Agent Prompt**.

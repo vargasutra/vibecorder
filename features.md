@@ -18,7 +18,7 @@ This document describes the features currently implemented in Vibecorder.
 - Automatic MP4 copy saved under the user's `Videos\Vibecorder` folder.
 - Automatic PNG copy saved under the user's `Pictures\Vibecorder` folder.
 - New snips are copied to the Windows image clipboard automatically.
-- **Save as…** and **Open folder** actions for completed recordings and snips.
+- **Save copy as…** and **Open folder** actions for completed recordings and snips. Automatic backup files are preserved instead of accidentally overwritten.
 - One-click prompt copying to the Windows clipboard.
 
 ## Screen selection and capture
@@ -122,8 +122,8 @@ This document describes the features currently implemented in Vibecorder.
 
 ## Windows packaging and verification
 
-- Windows NSIS installer output: `Vibecorder-Setup-0.5.0-x64.exe`.
-- Windows portable output: `Vibecorder-Portable-0.5.0-x64.exe`.
+- Windows NSIS installer output: `Vibecorder-Setup-0.5.1-x64.exe`.
+- Windows portable output: `Vibecorder-Portable-0.5.1-x64.exe`.
 - Installer and portable artifacts use distinct filenames.
 - Bundled `ffmpeg` is unpacked from the ASAR archive so the main process can execute it.
 - Smoke tests cover JavaScript syntax, required renderer files, geometry helpers, WAV decoding/resampling, bundled ffmpeg, ONNX Runtime presence, prompt disclaimers, snip UI/IPC wiring, and packaging regression settings.

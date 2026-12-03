@@ -168,6 +168,8 @@ assert.ok(mainProcess.includes("ipcMain.handle('ui:set-hud-state'"), 'main proce
 assert.ok(mainProcess.includes('frame: false'), 'compact HUD must use the custom frameless window shell');
 assert.ok(mainProcess.includes('resizable: false'), 'compact HUD must remain fixed-width instead of inheriting the old large resizable window');
 assert.ok(mainProcess.includes('thickFrame: false'), 'compact HUD must avoid invisible Windows sizing borders that enlarge its real screen footprint');
+assert.ok(mainProcess.includes('transparent: true') && mainProcess.includes("backgroundColor: '#00000000'"), 'compact HUD must use real window transparency for rounded corners');
+assert.ok(mainProcess.includes('defaultCopyPath') && mainProcess.includes('Save a copy of the recording as MP4'), 'save-as must default to a copy instead of overwriting the automatic backup');
 assert.ok(mainProcess.includes('setMenu(null)'), 'compact HUD must remove the default application menu');
 assert.ok(mainProcess.includes('keepMainWindowWithinWorkArea'), 'adaptive resizing must keep the HUD inside the visible work area');
 assert.ok(mainProcess.includes('closeOverlayWindow();') && mainProcess.includes('recorderWindow.close()'), 'closing the HUD must also close hidden recorder/overlay windows so the app can exit');

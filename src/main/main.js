@@ -113,9 +113,10 @@ function createMainWindow() {
     fullscreenable: false,
     frame: false,
     thickFrame: false,
+    transparent: true,
     autoHideMenuBar: true,
     show: false,
-    backgroundColor: '#080a10',
+    backgroundColor: '#00000000',
     title: 'Vibecorder',
     webPreferences: {
       preload: path.join(__dirname, 'preload-main.js'),
@@ -857,6 +858,15 @@ async function performGlobalControlHotkey(action) {
   return false;
 }
 
+function defaultCopyPath(filePath, fallbackDirectory, fallbackBaseName, extension) {
+  if (filePath) {
+    const directory = path.dirname(filePath);
+    const baseName = path.basename(filePath, extension);
+    return path.join(directory, baseName + ' copy' + extension);
+  }
+  return path.join(fallbackDirectory, fallbackBaseName + ' copy' + extension);
+}
+
 function getVideoDirectory() {
   try {
     return path.join(app.getPath('videos'), 'Vibecorder');
@@ -1481,9 +1491,10 @@ function registerIpcHandlers() {
   ipcMain.handle('video:save-as', async () => {
     if (!activeSession || !activeSession.mp4Path) throw new Error('There is no completed MP4 recording to save.');
     const defaultDirectory = getVideoDirectory();
-    const defaultPath = path.join(defaultDirectory, `Vibecorder ${makeTimestamp(activeSession.createdAt)}.mp4`);
+    const fallbackName = `Vibecorder ${makeTimestamp(activeSession.createdAt)}`;
+    const defaultPath = defaultCopyPath(activeSession.finalPath || activeSession.mp4Path, defaultDirectory, fallbackName, '.mp4');
     const result = await dialog.showSaveDialog(mainWindow, {
-      title: 'Save recording as MP4',
+      title: 'Save a copy of the recording as MP4',
       defaultPath,
       filters: [{ name: 'MP4 video', extensions: ['mp4'] }],
     });
@@ -1535,9 +1546,10 @@ function registerIpcHandlers() {
   ipcMain.handle('snip:save-as', async () => {
     if (!activeSnip || !activeSnip.filePath) throw new Error('There is no snip to save.');
     const defaultDirectory = getImageDirectory();
-    const defaultPath = path.join(defaultDirectory, `Vibecorder Snip ${makeTimestamp(activeSnip.createdAt)}.png`);
+    const fallbackName = `Vibecorder Snip ${makeTimestamp(activeSnip.createdAt)}`;
+    const defaultPath = defaultCopyPath(activeSnip.filePath, defaultDirectory, fallbackName, '.png');
     const result = await dialog.showSaveDialog(mainWindow, {
-      title: 'Save snip as PNG',
+      title: 'Save a copy of the snip as PNG',
       defaultPath,
       filters: [{ name: 'PNG image', extensions: ['png'] }],
     });
