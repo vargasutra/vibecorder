@@ -87,8 +87,10 @@ This document describes the features currently implemented in Vibecorder.
 - Post-recording voice dictation through the selected microphone.
 - Dictation is independent of the screen-recording audio toggles.
 - Local speech-to-text with Whisper through Transformers.js/ONNX Runtime.
-- Default model: `Xenova/whisper-tiny.en` for a small, fast first download.
-- Alternative Whisper models can be selected with the `VIBECORDER_WHISPER_MODEL` environment variable.
+- Default model: quantized `Xenova/whisper-tiny.en` ONNX files, approximately 40 MB total.
+- Release builds bundle the default quantized Whisper model so first-use dictation does not require network access.
+- Model preparation progress is shown in the dictation status when model files are being prepared or downloaded.
+- Alternative Whisper models can be selected with the `VIBECORDER_WHISPER_MODEL` environment variable; `VIBECORDER_WHISPER_DTYPE` can override the default `q8` precision for advanced testing.
 - Dictation audio is saved as a WAV file before transcription is attempted.
 - Failed transcription does not erase existing typed or transcribed instructions.
 - Retry transcription is available for preserved WAV files.
@@ -114,6 +116,7 @@ This document describes the features currently implemented in Vibecorder.
 ## Packaging and distribution
 
 - Custom icon is embedded in the application executable, installer, uninstaller, shortcuts, and app windows.
+- Packaging downloads the pinned quantized Whisper model with SHA-256 verification and includes it as an application resource with its Apache-2.0 license/attribution notice; the model binary files are reproducibly generated rather than committed to Git.
 - Installer lifecycle validation covered silent install, Start Menu integration, upgrade from v0.5.1 to v0.6.0, launch of the installed app, real snip capture, silent uninstall, shortcut removal, and preservation of user application data.
 - Release executables are currently unsigned; README documents the Authenticode certificate path and electron-builder signing environment variables.
 
@@ -138,20 +141,21 @@ This document describes the features currently implemented in Vibecorder.
 ## Privacy and local processing
 
 - Recordings remain local files unless the user explicitly copies or attaches them elsewhere.
-- Dictation transcription runs locally after the Whisper model has been downloaded.
+- Dictation transcription runs locally after the Whisper model files are available.
 - No cloud transcription service is required.
-- The first transcription can take longer because the selected Whisper model must be downloaded and cached.
+- Release builds include the default quantized Whisper model; alternate/custom models may require a one-time download and cache.
 - Renderer pages use a restrictive content-security policy, context isolation, and no renderer Node integration.
 
 ## Windows packaging and verification
 
-- Windows NSIS installer output: `Vibecorder-Setup-0.5.1-x64.exe`.
-- Windows portable output: `Vibecorder-Portable-0.5.1-x64.exe`.
+- Windows NSIS installer output: `Vibecorder-Setup-0.6.1-x64.exe`.
+- Windows portable output: `Vibecorder-Portable-0.6.1-x64.exe`.
 - Installer and portable artifacts use distinct filenames.
 - Bundled `ffmpeg` is unpacked from the ASAR archive so the main process can execute it.
 - Smoke tests cover JavaScript syntax, required renderer files, geometry helpers, WAV decoding/resampling, bundled ffmpeg, ONNX Runtime presence, prompt disclaimers, snip UI/IPC wiring, and packaging regression settings.
 - Dependency-free Chrome DevTools Protocol validation scripts can drive real snip and video captures. The snip harness verifies the PNG file, preview, adaptive window sizes, automatic image copy, manual image copy, and prompt copy against the Windows clipboard. The video harness verifies MP4 creation, review-mode sizing, preview readiness, prompt copy, and repeated video capture geometry. A hotkey/repeat harness verifies accelerator validation, duplicate rejection, shortcut editing, real operating-system global-hotkey delivery, cancellation, persistence-facing state, and repeated snip geometry.
 - The crash-recovery CDP harness starts a real recording, force-kills the application process tree, relaunches it, verifies the recovery banner and adaptive recovery window size, performs recovery, validates the recovered MP4 and prompt copy, and verifies confirmation-based discard behavior.
+- The dictation CDP harness verifies bundled quantized-model seeding, main-process Whisper transcription through the preload IPC bridge, and preserved WAV output in an isolated application-data directory.
 - Windows packaging currently skips electron-builder's ASAR-integrity resource embedding because that step produced a packaged executable whose renderer crashed during validation.
 
 ## Current boundaries
@@ -162,4 +166,4 @@ This document describes the features currently implemented in Vibecorder.
 - Snips that span multiple physical monitors are not supported yet.
 - Crash recovery is best-effort. Severe crashes, power loss, or truncation inside critical video data can still make part or all of an interrupted recording unrecoverable.
 - The application is not currently code-signed, so Windows or antivirus software may show trust prompts for packaged executables.
-- Whisper model download requires network access on first use or when switching to an uncached model.
+- Whisper transcription is local and offline for the default bundled model in release builds; switching to a custom or uncached model requires network access for its one-time download.

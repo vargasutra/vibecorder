@@ -5,7 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { decodeWavToMono16k, TARGET_SAMPLE_RATE } = require('../src/main/transcription');
+const { BUNDLED_WHISPER_FILES, decodeWavToMono16k, seedBundledWhisperModel, TARGET_SAMPLE_RATE } = require('../src/main/transcription');
 const { intersectRect, displaysForRegion, virtualBounds, cropRectForRegion, regionEqualsIntersection } = require('../src/main/geometry');
 const { removeRecoveryMetadata, scanRecoverySessions, writeRecoveryMetadata } = require('../src/main/recovery');
 const { defaultHotkeyAssignments, findHotkeyConflict, mergeHotkeyAssignments, normalizeAccelerator } = require('../src/main/hotkeys');
@@ -36,6 +36,8 @@ function checkSyntax(relativePath) {
   'scripts/cdp-hotkey-repeat-smoke.js',
   'scripts/cdp-snip-smoke.js',
   'scripts/cdp-video-smoke.js',
+  'scripts/cdp-dictation-smoke.js',
+  'scripts/download-whisper-model.js',
   'scripts/start-electron.js',
 ].forEach(checkSyntax);
 
@@ -130,6 +132,12 @@ const ffmpegPath = require('ffmpeg-static');
 assert.ok(ffmpegPath && fs.existsSync(ffmpegPath), `ffmpeg binary missing at ${ffmpegPath}`);
 assert.ok(fs.existsSync(path.join(root, 'node_modules/onnxruntime-node')), 'onnxruntime-node dependency is missing');
 
+const transcriptionSource = fs.readFileSync(path.join(root, 'src/main/transcription.js'), 'utf8');
+assert.ok(transcriptionSource.includes("dtype = 'q8'"), 'Whisper transcription must use the smaller quantized model by default');
+assert.ok(!transcriptionSource.includes("task: 'transcribe'"), 'English-only Whisper models reject an explicit transcribe task in current Transformers.js');
+assert.ok(transcriptionSource.includes('seedBundledWhisperModel') && transcriptionSource.includes('decoder_model_merged_quantized.onnx'), 'bundled Whisper model seeding is missing');
+assert.ok(transcriptionSource.includes('progress_callback'), 'Whisper model download/load progress reporting is missing');
+
 const mainRenderer = fs.readFileSync(path.join(root, 'src/renderer/main/main.js'), 'utf8');
 assert.ok(mainRenderer.includes('does not upload, transfer, or attach the video by itself'), 'copy-prompt disclaimer is missing');
 assert.ok(mainRenderer.includes('does not upload, transfer, or attach the screenshot by itself'), 'screenshot copy-prompt disclaimer is missing');
@@ -144,6 +152,7 @@ assert.ok(mainRenderer.includes('hotkeyCaptureAction'), 'renderer hotkey capture
 assert.ok(mainRenderer.includes('setHotkeysSuspended'), 'renderer must suspend global hotkeys while editing shortcuts');
 assert.ok(mainRenderer.includes('snipCaptureOptions') && mainRenderer.includes('vibecorder.snipMode'), 'renderer snip mode/delay persistence is missing');
 assert.ok(mainRenderer.includes('outputFormat') && mainRenderer.includes('vibecorder.outputFormat'), 'renderer output format persistence is missing');
+assert.ok(mainRenderer.includes('dictation-progress') && mainRenderer.includes('transcriptionInProgress'), 'renderer dictation progress state handling is missing');
 
 const mainHtml = fs.readFileSync(path.join(root, 'src/renderer/main/index.html'), 'utf8');
 assert.ok(mainHtml.includes('id="new-snip"'), 'main UI is missing the New snip button');
@@ -201,6 +210,8 @@ assert.ok(mainProcess.includes('performGlobalControlHotkey'), 'main process reco
 assert.ok(mainProcess.includes("ipcMain.handle('editor:open'") && mainProcess.includes('finishAnnotatedSnip'), 'main process snip annotation editor IPC is missing');
 assert.ok(mainProcess.includes("ipcMain.handle('video:copy-file'") && mainProcess.includes('copyFilePathsToClipboard'), 'main process video file clipboard IPC is missing');
 assert.ok(mainProcess.includes('createAgentBundle') && mainProcess.includes('extractVideoFramesForBundle') && mainProcess.includes('Compress-Archive'), 'main process agent-ready bundle export is missing');
+assert.ok(mainProcess.includes('findBundledWhisperModelDir') && mainProcess.includes('seedBundledWhisperModel'), 'main process bundled Whisper seeding is missing');
+assert.ok(mainProcess.includes("broadcastEvent('dictation-progress'"), 'main process dictation progress events are missing');
 
 const overlayRenderer = fs.readFileSync(path.join(root, 'src/renderer/overlay/overlay.js'), 'utf8');
 assert.ok(overlayRenderer.includes("config.mode === 'snip'"), 'selection overlay must distinguish snip and recording instructions');
@@ -232,6 +243,11 @@ assert.strictEqual(packageJson.build.win.icon, 'build/icon.ico', 'Windows packag
 assert.strictEqual(packageJson.build.nsis.installerIcon, 'build/icon.ico', 'NSIS installer must use the Vibecorder icon');
 assert.strictEqual(packageJson.build.disableAsarIntegrity, true, 'Windows packaging must skip the ASAR integrity resource update that breaks the packaged renderer');
 assert.notStrictEqual(packageJson.build.nsis.artifactName, packageJson.build.portable.artifactName, 'NSIS and portable artifacts must use distinct filenames');
+assert.ok(packageJson.scripts.dist.includes('download-whisper-model.js') && packageJson.scripts.pack.includes('download-whisper-model.js'), 'packaging must prepare the bundled Whisper model');
+assert.ok(packageJson.build.extraResources.some((resource) => resource.from === 'build/whisper-models' && resource.to === 'whisper-models'), 'packaging must include the quantized Whisper model as an extra resource');
+assert.ok(packageJson.build.extraResources.some((resource) => resource.from === 'licenses' && resource.to === 'licenses'), 'packaging must include third-party Whisper license notices');
+assert.ok(fs.existsSync(path.join(root, 'licenses/Apache-2.0.txt')) && fs.existsSync(path.join(root, 'licenses/whisper-model-notice.txt')), 'Whisper license notice files are missing');
+assert.ok(fs.readFileSync(path.join(root, 'scripts/download-whisper-model.js'), 'utf8').includes('whisper-model-notice.txt'), 'Whisper packaging script must copy license notices beside the model');
 
 async function verifyRecoveryMetadataLifecycle() {
   const recoveryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vibecorder-recovery-test-'));
@@ -270,7 +286,33 @@ async function verifyRecoveryMetadataLifecycle() {
   }
 }
 
+async function verifyWhisperBundleSeeding() {
+  const testRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vibecorder-whisper-seed-test-'));
+  try {
+    const bundleDir = path.join(testRoot, 'bundle');
+    const cacheDir = path.join(testRoot, 'cache');
+    const sourceRoot = path.join(bundleDir, 'Xenova', 'whisper-tiny.en');
+    for (const [index, relativeFile] of BUNDLED_WHISPER_FILES.entries()) {
+      const filePath = path.join(sourceRoot, relativeFile);
+      fs.mkdirSync(path.dirname(filePath), { recursive: true });
+      fs.writeFileSync(filePath, Buffer.alloc(128 + index, index + 1));
+    }
+
+    const first = await seedBundledWhisperModel({ bundleDir, cacheDir });
+    assert.strictEqual(first.seeded, true, 'bundled Whisper model should seed the user cache');
+    assert.strictEqual(first.copied, BUNDLED_WHISPER_FILES.length, 'all bundled Whisper files should be copied initially');
+    const second = await seedBundledWhisperModel({ bundleDir, cacheDir });
+    assert.strictEqual(second.copied, 0, 'unchanged bundled Whisper files should not be copied again');
+    assert.strictEqual(second.verified, BUNDLED_WHISPER_FILES.length, 'existing bundled Whisper files should be verified by size');
+    const copiedDecoder = path.join(cacheDir, 'Xenova', 'whisper-tiny.en', 'onnx', 'decoder_model_merged_quantized.onnx');
+    assert.ok(fs.existsSync(copiedDecoder), 'bundled quantized decoder should exist in the user cache');
+  } finally {
+    fs.rmSync(testRoot, { recursive: true, force: true });
+  }
+}
+
 verifyRecoveryMetadataLifecycle()
+  .then(verifyWhisperBundleSeeding)
   .then(() => console.log('Smoke tests passed.'))
   .catch((error) => {
     console.error(error.stack || error.message || error);

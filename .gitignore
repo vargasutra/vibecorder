@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dump/
+build/whisper-models/
 *.log
 .DS_Store
 Thumbs.db

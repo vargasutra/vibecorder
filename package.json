@@ -1,14 +1,15 @@
 {
   "name": "vibecorder",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Windows desktop region recorder with voice-to-prompt handoff",
   "main": "src/main/main.js",
   "private": true,
   "scripts": {
     "start": "node scripts/start-electron.js",
     "smoke": "node scripts/smoke-test.js",
-    "dist": "electron-builder --win nsis portable",
-    "pack": "electron-builder --dir"
+    "download:whisper": "node scripts/download-whisper-model.js",
+    "dist": "node scripts/download-whisper-model.js && electron-builder --win nsis portable",
+    "pack": "node scripts/download-whisper-model.js && electron-builder --dir"
   },
   "dependencies": {
     "@huggingface/transformers": "4.3.2",
@@ -28,6 +29,22 @@
       "src/**/*",
       "package.json",
       "build/icon.png"
+    ],
+    "extraResources": [
+      {
+        "from": "build/whisper-models",
+        "to": "whisper-models",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "licenses",
+        "to": "licenses",
+        "filter": [
+          "**/*"
+        ]
+      }
     ],
     "asarUnpack": [
       "node_modules/ffmpeg-static/**"

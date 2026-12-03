@@ -7,7 +7,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 const { pathToFileURL } = require('url');
-const { createTranscriptionService } = require('./transcription');
+const { DEFAULT_WHISPER_MODEL, createTranscriptionService, seedBundledWhisperModel } = require('./transcription');
 const { intersectRect, virtualBounds, displaysForRegion, regionEqualsIntersection, cropRectForRegion } = require('./geometry');
 const { inferCaptureExtension, removeRecoveryMetadata, scanRecoverySessions, writeRecoveryMetadata } = require('./recovery');
 const { HOTKEY_DEFINITIONS, defaultHotkeyAssignments, findHotkeyConflict, mergeHotkeyAssignments, normalizeAccelerator } = require('./hotkeys');
@@ -2151,12 +2151,35 @@ function configureAppLifecycle() {
   });
 }
 
+function findBundledWhisperModelDir() {
+  const candidates = [];
+  if (app.isPackaged && process.resourcesPath) candidates.push(path.join(process.resourcesPath, 'whisper-models'));
+  candidates.push(path.join(__dirname, '..', '..', 'build', 'whisper-models'));
+  return candidates.find((candidate) => fs.existsSync(candidate)) || null;
+}
+
 async function initialize() {
   tempRoot = path.join(app.getPath('temp'), 'vibecorder');
   await ensureDirectory(tempRoot);
+  const whisperCacheDir = path.join(app.getPath('userData'), 'whisper-models');
+  const whisperModelName = process.env.VIBECORDER_WHISPER_MODEL || DEFAULT_WHISPER_MODEL;
+  const whisperDtype = process.env.VIBECORDER_WHISPER_DTYPE || 'q8';
+  if (whisperModelName === DEFAULT_WHISPER_MODEL && whisperDtype === 'q8') {
+    try {
+      await seedBundledWhisperModel({
+        bundleDir: findBundledWhisperModelDir(),
+        cacheDir: whisperCacheDir,
+        modelName: whisperModelName,
+      });
+    } catch (error) {
+      console.warn('Could not seed the bundled Whisper model; runtime download remains available.', error);
+    }
+  }
   transcriptionService = createTranscriptionService({
-    cacheDir: path.join(app.getPath('userData'), 'whisper-models'),
-    modelName: process.env.VIBECORDER_WHISPER_MODEL || 'Xenova/whisper-tiny.en',
+    cacheDir: whisperCacheDir,
+    modelName: whisperModelName,
+    dtype: whisperDtype,
+    onProgress: (progress) => broadcastEvent('dictation-progress', progress),
   });
   await refreshRecoveryCandidates(false);
   await loadLastCapture();

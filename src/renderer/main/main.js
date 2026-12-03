@@ -73,6 +73,7 @@
   let settingsOpen = false;
   let microphoneDevices = [];
   let dictation = null;
+  let transcriptionInProgress = false;
   let lastFailedDictationPath = null;
   let recoveryState = null;
   let discardRecoveryArmed = false;
@@ -774,6 +775,16 @@
     } else if (name === 'snip-saved') {
       updateSnip(data);
       setStatus(`Saved PNG to ${data.imagePath}`, 'ok');
+    } else if (name === 'dictation-progress') {
+      if (!transcriptionInProgress) return;
+      if (data.phase === 'download') {
+        const percent = Math.max(0, Math.min(100, Math.round(data.percent || 0)));
+        setDictationStatus(`Preparing the local Whisper speech model… ${percent}%. A one-time download may be needed if the bundled model is unavailable.`);
+      } else if (data.phase === 'loading') {
+        setDictationStatus('Loading the local Whisper speech model…');
+      } else if (data.phase === 'transcribing') {
+        setDictationStatus('Transcribing your dictation…');
+      }
     } else if (name === 'recording-warning') {
       if (data.warning) setStatus(data.warning, 'error');
     } else if (name === 'recording-error') {
@@ -971,7 +982,8 @@
       }
 
       const wavBuffer = encodeWavPcm16(samples, activeDictation.sampleRate);
-      setDictationStatus('Transcribing locally with Whisper. The first use can take longer because the speech model must download.');
+      transcriptionInProgress = true;
+      setDictationStatus('Preparing local Whisper transcription…');
       const result = await api.transcribeWav(wavBuffer);
       if (result.ok) {
         appendTranscription(result.text);
@@ -986,6 +998,7 @@
     } catch (error) {
       setDictationStatus(`Dictation failed: ${errorText(error)}. Your existing text was not changed.`, true);
     } finally {
+      transcriptionInProgress = false;
       elements.dictate.disabled = false;
     }
   }

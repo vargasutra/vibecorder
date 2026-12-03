@@ -1,0 +1,7 @@
+Vibecorder release builds bundle the quantized ONNX Whisper tiny English model
+files from the Hugging Face repository "Xenova/whisper-tiny.en". Those model
+files are distributed under the Apache License, Version 2.0. A copy of that
+license is included in this directory as Apache-2.0.txt.
+
+Upstream model: OpenAI Whisper tiny.en
+ONNX/Transformers.js conversion: Xenova/whisper-tiny.en
