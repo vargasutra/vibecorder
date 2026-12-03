@@ -209,8 +209,8 @@ body.settings-open .setup-panel { justify-content: flex-start; }
 .capture-hero {
   height: 54px;
   min-width: 0;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 12px;
+  border: 0;
+  border-radius: 14px;
   color: #fff;
   display: flex;
   align-items: center;
