@@ -449,6 +449,7 @@
     currentRecording = { ...(currentRecording || {}), ...payload };
     currentEvidenceType = 'video';
     elements.resultCard.classList.remove('hidden');
+    elements.snipCard.classList.add('hidden');
     elements.promptCard.classList.remove('hidden');
     const primaryIsWebm = payload.videoPath && String(payload.videoPath).toLowerCase().endsWith('.webm');
     elements.savedKind.textContent = payload.outputFormat === 'both' && payload.webmPath ? 'Saved MP4 + WebM' : primaryIsWebm ? 'Saved WebM' : 'Saved MP4';
@@ -481,6 +482,7 @@
     currentSnip = { ...(currentSnip || {}), ...payload };
     currentEvidenceType = 'snip';
     elements.snipCard.classList.remove('hidden');
+    elements.resultCard.classList.add('hidden');
     elements.promptCard.classList.remove('hidden');
     elements.savedKind.textContent = 'Saved PNG';
     elements.savedDetail.textContent = payload.width && payload.height ? `${payload.width} × ${payload.height}` : 'Ready';
