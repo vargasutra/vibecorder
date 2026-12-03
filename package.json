@@ -52,5 +52,6 @@
     "portable": {
       "artifactName": "Vibecorder-Portable-${version}-${arch}.${ext}"
     }
-  }
+  },
+  "license": "MIT"
 }

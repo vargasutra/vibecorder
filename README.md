@@ -103,3 +103,9 @@ npm start
 ## Crash/stability note
 
 A normal user-mode application cannot directly cause a Windows bugcheck, but graphics, audio, memory, or capture drivers can be exercised heavily by screen recording. If Windows bugchecks occur while recording, update the GPU/audio drivers and Windows installation, avoid third-party screen-capture/overlay utilities during testing, and inspect the minidump. Vibecorder keeps recordings as streaming files and offers best-effort recovery on the next launch, but a severe system crash can still make the final portion of a capture unrecoverable.
+
+## License and support
+
+Vibecorder is free software released under the [MIT License](LICENSE). Anyone may use, copy, modify, redistribute, or sell it, with or without commercial purposes, as long as the license notice is preserved.
+
+Optional donations are welcome but never required. A GitHub Sponsors, Buy Me a Coffee, Ko-fi, or pay-what-you-want link can be added here when the project owner chooses one.
