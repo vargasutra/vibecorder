@@ -508,6 +508,23 @@ body.settings-open .setup-settings { display: flex; }
   gap: 10px;
 }
 
+.snip-option-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.stacked-option {
+  align-items: flex-start;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 4px;
+}
+
+.stacked-option .hud-select {
+  width: 100%;
+}
+
 .row-label { color: var(--text-secondary); font-size: 11.5px; }
 .settings-note {
   margin: 1px 0 0;

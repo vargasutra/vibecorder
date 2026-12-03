@@ -142,6 +142,7 @@ assert.ok(mainRenderer.includes('vibecorder.settingsOpen'), 'capture settings ex
 assert.ok(mainRenderer.includes('repeatLastCapture'), 'renderer repeat-last-capture flow is missing');
 assert.ok(mainRenderer.includes('hotkeyCaptureAction'), 'renderer hotkey capture editing flow is missing');
 assert.ok(mainRenderer.includes('setHotkeysSuspended'), 'renderer must suspend global hotkeys while editing shortcuts');
+assert.ok(mainRenderer.includes('snipCaptureOptions') && mainRenderer.includes('vibecorder.snipMode'), 'renderer snip mode/delay persistence is missing');
 
 const mainHtml = fs.readFileSync(path.join(root, 'src/renderer/main/index.html'), 'utf8');
 assert.ok(mainHtml.includes('id="new-snip"'), 'main UI is missing the New snip button');
@@ -158,6 +159,7 @@ assert.ok(mainHtml.includes('id="reset-hotkeys"'), 'main UI is missing hotkey re
 assert.ok(mainHtml.includes('id="annotate-snip"'), 'main UI is missing the snip annotation editor button');
 assert.ok(mainHtml.includes('id="copy-video-file"'), 'main UI is missing the copy-video-file action');
 assert.ok(mainHtml.includes('id="agent-bundle"'), 'main UI is missing the agent-bundle export action');
+assert.ok(mainHtml.includes('id="snip-mode-select"') && mainHtml.includes('id="snip-delay-select"'), 'main UI is missing snip mode and delay controls');
 const mainIds = [...mainHtml.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
 assert.strictEqual(new Set(mainIds).size, mainIds.length, 'main UI contains duplicate element IDs');
 
@@ -167,7 +169,9 @@ assert.ok(mainProcess.includes("ipcMain.handle('snip:copy-image'"), 'main proces
 assert.ok(mainProcess.includes('Snips that span multiple displays are not supported yet'), 'multi-display snip boundary must be explicit');
 assert.ok(mainProcess.includes('writeImageToClipboard'), 'main process image clipboard compatibility helper is missing');
 assert.ok(mainProcess.includes('ClipboardItem'), 'main process must support the Electron 45 ClipboardItem image API');
-assert.ok(mainProcess.includes("selectRegionOnScreen('snip')"), 'snip capture must use a snip-specific selection mode');
+assert.ok(mainProcess.includes("selectRegionOnScreen(options.mode === 'window' ? 'window-snip' : 'snip')"), 'snip capture must use snip-specific selection modes');
+assert.ok(mainProcess.includes('normalizeSnipCaptureOptions') && mainProcess.includes('fullscreenRegionAtCursor'), 'main process fullscreen/delayed snip support is missing');
+assert.ok(mainProcess.includes('findWindowRegionAtPoint') && mainProcess.includes('VibecorderWindowLookup'), 'main process window snip support is missing');
 assert.ok(mainProcess.includes('HUD_SIZES'), 'main process is missing adaptive HUD size definitions');
 assert.ok(mainProcess.includes("ipcMain.handle('ui:set-hud-state'"), 'main process adaptive HUD resize IPC is missing');
 assert.ok(mainProcess.includes('frame: false'), 'compact HUD must use the custom frameless window shell');
@@ -215,6 +219,7 @@ assert.ok(preloadMain.includes('repeatLastCapture') && preloadMain.includes('get
 assert.ok(preloadMain.includes('getHotkeyState') && preloadMain.includes('setHotkey') && preloadMain.includes('resetHotkeys'), 'main preload does not expose configurable hotkeys');
 assert.ok(preloadMain.includes('openSnipEditor'), 'main preload does not expose the snip annotation editor');
 assert.ok(preloadMain.includes('copyVideoFile') && preloadMain.includes('createAgentBundle'), 'main preload does not expose capture handoff actions');
+assert.ok(preloadMain.includes('startNewSnip: (options)'), 'main preload does not pass snip capture options');
 
 const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 assert.strictEqual(packageJson.build.disableAsarIntegrity, true, 'Windows packaging must skip the ASAR integrity resource update that breaks the packaged renderer');

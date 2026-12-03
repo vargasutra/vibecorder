@@ -172,7 +172,7 @@ async function main() {
         rows: document.querySelectorAll('.hotkey-row').length,
         height: window.innerHeight,
       })`);
-      return !state.hidden && state.rows === 6 && state.height === 440 ? state : null;
+      return !state.hidden && state.rows === 6 && state.height === 480 ? state : null;
     }, 5000, 100);
     if (!suspendedState.actions.every((action) => !action.registered)) {
       throw new Error('Global hotkeys were not suspended while the editor was open.');

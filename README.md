@@ -1,6 +1,6 @@
 # Vibecorder
 
-Vibecorder is a compact Windows desktop HUD that combines Snipping Tool-style rectangle selection with desktop-region video recording and rectangular screenshot capture. It supports optional microphone/system audio, MP4/PNG preview and save, automatic image clipboard copy, local voice dictation, and a one-click agent prompt copied to the clipboard.
+Vibecorder is a compact Windows desktop HUD that combines Snipping Tool-style capture with desktop-region video recording and rectangle, window, fullscreen, and delayed screenshot capture. It supports optional microphone/system audio, MP4/PNG preview and save, automatic image clipboard copy, local voice dictation, and a one-click agent prompt copied to the clipboard.
 
 ## Technical choices
 
@@ -49,7 +49,7 @@ The ffmpeg executable is configured to be unpacked from the ASAR archive so the 
 2. Optionally expand **Capture settings** and enable microphone and/or system audio. These choices are independent of post-capture dictation.
 3. Choose a microphone and frame rate.
 4. Click **New recording** for video or **New snip** for a screenshot. After a successful capture, **Repeat last capture** can reuse the same capture type and rectangle without dragging again.
-5. Drag a rectangle over any part of a monitor. Press **Esc** or right-click to cancel. Cross-monitor rectangles are supported for video; snips currently must fit within one physical monitor.
+5. Choose the snip mode in **Capture settings**: Rectangle, Window, or Full screen, with an optional 3/5/10-second preparation delay. Rectangle snips use the normal drag overlay; window snips capture the clicked visible window; fullscreen snips capture the monitor under the cursor. Cross-monitor rectangles are supported for video; screenshots are captured from one physical monitor at a time.
 6. Use the keyboard button in the title bar to configure global shortcuts. Defaults are Ctrl+Shift+R for recording, Ctrl+Shift+S for snips, Ctrl+Shift+X for repeat, Ctrl+Shift+P for pause/resume, and Ctrl+Shift+O for stop. Shortcuts can be changed, cleared individually, or reset to defaults; they are suspended while being edited.
 7. For video, use the small floating bar to **Pause**, **Resume**, or **Stop**. Drag the bar by its grip. The app positions/repositions it outside the selected rectangle where desktop space allows and marks it with Windows content protection so it is not included in the capture.
 8. For video, wait for MP4 finalization and preview the result in the compact video-review state. Vibecorder auto-saves a copy under `Videos\Vibecorder`. For a snip, preview the PNG in the compact snip-review state; Vibecorder auto-saves it under `Pictures\Vibecorder` and copies the image to the clipboard automatically.
@@ -71,6 +71,7 @@ The ffmpeg executable is configured to be unpacked from the ASAR archive so the 
 - Dictation audio is written before transcription. A transcription/model/network failure does not erase typed or previously transcribed text.
 - The copied prompt includes the local MP4 or PNG path and an explicit attachment disclaimer.
 - Automatic snip image clipboard failure does not delete the saved PNG; use **Copy image** to retry.
+- Window snips rely on Windows window bounds and are clipped to the largest intersecting monitor when a window spans multiple displays. Fullscreen means the full monitor under the cursor rather than a stitched all-monitor image.
 - File clipboard copies use Windows file-drop clipboard data. Agent bundles are created under `Documents\Vibecorder Agent Bundles` and include a zip beside the export folder.
 
 ## Configuration

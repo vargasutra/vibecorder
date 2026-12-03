@@ -4,7 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('vibecorder', {
   startNewRecording: (options) => ipcRenderer.invoke('ui:new-recording', options),
-  startNewSnip: () => ipcRenderer.invoke('ui:new-snip'),
+  startNewSnip: (options) => ipcRenderer.invoke('ui:new-snip', options),
   repeatLastCapture: (options) => ipcRenderer.invoke('ui:repeat-last-capture', options),
   getRepeatState: () => ipcRenderer.invoke('capture:get-repeat-state'),
   setHudState: (state) => ipcRenderer.invoke('ui:set-hud-state', state),

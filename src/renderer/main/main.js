@@ -21,6 +21,8 @@
     enableMic: document.getElementById('enable-mic'),
     refreshMics: document.getElementById('refresh-mics'),
     fpsSelect: document.getElementById('fps-select'),
+    snipModeSelect: document.getElementById('snip-mode-select'),
+    snipDelaySelect: document.getElementById('snip-delay-select'),
     status: document.getElementById('status'),
     statusDot: document.getElementById('status-dot'),
     footerHint: document.getElementById('footer-hint'),
@@ -289,6 +291,29 @@
     };
   }
 
+  function loadSnipCapturePreferences() {
+    try {
+      const mode = window.localStorage.getItem('vibecorder.snipMode');
+      const delayMs = Number(window.localStorage.getItem('vibecorder.snipDelayMs'));
+      if (['rectangle', 'window', 'fullscreen'].includes(mode)) elements.snipModeSelect.value = mode;
+      if ([0, 3000, 5000, 10000].includes(delayMs)) elements.snipDelaySelect.value = String(delayMs);
+    } catch (_error) {}
+  }
+
+  function saveSnipCapturePreferences() {
+    try {
+      window.localStorage.setItem('vibecorder.snipMode', elements.snipModeSelect.value);
+      window.localStorage.setItem('vibecorder.snipDelayMs', elements.snipDelaySelect.value);
+    } catch (_error) {}
+  }
+
+  function snipCaptureOptions() {
+    return {
+      mode: elements.snipModeSelect.value,
+      delayMs: Number(elements.snipDelaySelect.value) || 0,
+    };
+  }
+
   function setCaptureButtonsDisabled(disabled) {
     captureActionsDisabled = disabled;
     for (const button of [elements.newRecording, elements.newSnip, elements.reviewNewVideo, elements.reviewNewSnip]) {
@@ -369,10 +394,17 @@
 
   async function startNewSnip() {
     if (hotkeyPopoverOpen) closeHotkeyPopover();
+    const options = snipCaptureOptions();
     setCaptureButtonsDisabled(true);
-    setStatus('Drag a rectangle over the desktop area to snip. Esc or right-click cancels.', 'busy');
+    const delayText = options.delayMs ? ' after the ' + Math.round(options.delayMs / 1000) + '-second delay' : '';
+    const statusByMode = {
+      rectangle: 'Drag a rectangle over the desktop area to snip' + delayText + '. Esc or right-click cancels.',
+      window: 'Click the window to snip' + delayText + '. Esc or right-click cancels.',
+      fullscreen: 'Capturing the full monitor under the cursor' + delayText + '…',
+    };
+    setStatus(statusByMode[options.mode] || statusByMode.rectangle, 'busy');
     try {
-      const result = await api.startNewSnip();
+      const result = await api.startNewSnip(options);
       if (result.cancelled) {
         setStatus('Selection canceled. Nothing was captured.', 'idle');
       } else {
@@ -1046,6 +1078,8 @@
   elements.windowClose.addEventListener('click', () => api.closeWindow());
   elements.recoverRecording.addEventListener('click', recoverRecording);
   elements.discardRecovery.addEventListener('click', discardRecovery);
+  elements.snipModeSelect.addEventListener('change', saveSnipCapturePreferences);
+  elements.snipDelaySelect.addEventListener('change', saveSnipCapturePreferences);
   elements.enableMic.addEventListener('click', enableMicrophoneAccess);
   elements.refreshMics.addEventListener('click', refreshMicrophones);
   elements.saveAs.addEventListener('click', saveVideoAs);
@@ -1068,6 +1102,7 @@
   api.onEvent(handleApplicationEvent);
 
   loadSettingsOpenPreference();
+  loadSnipCapturePreferences();
   api.getRecoveryState()
     .then(updateRecoveryState)
     .catch(() => syncHudState());

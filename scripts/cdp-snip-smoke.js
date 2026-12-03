@@ -41,7 +41,7 @@ async function main() {
     await evaluate(mainConnection, `document.getElementById('toggle-capture-settings').click(); true`);
     const expandedWindowState = await waitFor('expanded settings window size', async () => {
       const state = await evaluate(mainConnection, `({ width: window.innerWidth, height: window.innerHeight, expanded: document.body.classList.contains('settings-open') })`);
-      return state.width === 380 && state.height === 440 && state.expanded ? state : null;
+      return state.width === 380 && state.height === 480 && state.expanded ? state : null;
     }, 5000, 100);
     await evaluate(mainConnection, `document.getElementById('toggle-capture-settings').click(); true`);
     await waitFor('compact settings collapse', async () => (

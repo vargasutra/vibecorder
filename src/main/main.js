@@ -20,9 +20,9 @@ const CONTROL_HEIGHT = 58;
 const HUD_WIDTH = 380;
 const HUD_SIZES = {
   setup: { width: HUD_WIDTH, height: 240 },
-  setupExpanded: { width: HUD_WIDTH, height: 440 },
+  setupExpanded: { width: HUD_WIDTH, height: 480 },
   setupRecovery: { width: HUD_WIDTH, height: 304 },
-  setupRecoveryExpanded: { width: HUD_WIDTH, height: 504 },
+  setupRecoveryExpanded: { width: HUD_WIDTH, height: 544 },
   video: { width: HUD_WIDTH, height: 512 },
   snip: { width: HUD_WIDTH, height: 560 },
 };
@@ -428,6 +428,24 @@ function validateRegion(rawRegion) {
   return region;
 }
 
+function normalizeSnipCaptureOptions(rawOptions = {}) {
+  const mode = ['rectangle', 'window', 'fullscreen'].includes(rawOptions.mode) ? rawOptions.mode : 'rectangle';
+  const requestedDelay = Number(rawOptions.delayMs) || 0;
+  const delayMs = [0, 3000, 5000, 10000].includes(requestedDelay) ? requestedDelay : 0;
+  return { mode, delayMs };
+}
+
+function fullscreenRegionAtCursor() {
+  const point = screen.getCursorScreenPoint();
+  const display = screen.getDisplayNearestPoint(point);
+  return {
+    x: display.bounds.x,
+    y: display.bounds.y,
+    width: display.bounds.width,
+    height: display.bounds.height,
+  };
+}
+
 function closeOverlayWindow() {
   if (!activeSelection || !activeSelection.windows) {
     if (overlayWindow && !overlayWindow.isDestroyed()) overlayWindow.close();
@@ -607,6 +625,98 @@ function runWindowsPowerShell(script, timeoutMs = 15000) {
 
 function powerShellSingleQuoted(value) {
   return "'" + String(value).replace(/'/g, "''") + "'";
+}
+
+async function findWindowRegionAtPoint(point) {
+  const script = `
+$definition = @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+
+public static class VibecorderWindowLookup {
+  [StructLayout(LayoutKind.Sequential)]
+  public struct RECT {
+    public int Left;
+    public int Top;
+    public int Right;
+    public int Bottom;
+  }
+
+  private delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr lParam);
+
+  [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr lParam);
+  [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
+  [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
+  [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] private static extern int GetClassName(IntPtr hwnd, StringBuilder className, int maxCount);
+
+  private static int targetX;
+  private static int targetY;
+  private static int excludedProcessId;
+  private static RECT foundRect;
+  private static string foundClassName = "";
+  private static bool found;
+
+  private static bool IsIgnoredShellClass(string className) {
+    return className == "Progman"
+      || className == "WorkerW"
+      || className == "Shell_TrayWnd"
+      || className == "Shell_SecondaryTrayWnd"
+      || className == "Windows.UI.Core.CoreWindow";
+  }
+
+  private static bool Callback(IntPtr hwnd, IntPtr lParam) {
+    if (!IsWindowVisible(hwnd)) return true;
+    uint processId;
+    GetWindowThreadProcessId(hwnd, out processId);
+    if ((int)processId == excludedProcessId) return true;
+    RECT rect;
+    if (!GetWindowRect(hwnd, out rect)) return true;
+    int width = rect.Right - rect.Left;
+    int height = rect.Bottom - rect.Top;
+    if (width < 20 || height < 20) return true;
+    if (targetX < rect.Left || targetX >= rect.Right || targetY < rect.Top || targetY >= rect.Bottom) return true;
+
+    StringBuilder builder = new StringBuilder(256);
+    GetClassName(hwnd, builder, builder.Capacity);
+    string className = builder.ToString();
+    if (IsIgnoredShellClass(className)) return true;
+
+    foundRect = rect;
+    foundClassName = className;
+    found = true;
+    return false;
+  }
+
+  public static string Lookup(int x, int y, int processId) {
+    targetX = x;
+    targetY = y;
+    excludedProcessId = processId;
+    found = false;
+    foundClassName = "";
+    EnumWindows(Callback, IntPtr.Zero);
+    if (!found) return "";
+    return foundRect.Left + "|" + foundRect.Top + "|" + (foundRect.Right - foundRect.Left) + "|" + (foundRect.Bottom - foundRect.Top) + "|" + foundClassName;
+  }
+}
+'@
+Add-Type -TypeDefinition $definition
+[VibecorderWindowLookup]::Lookup(${Math.round(point.x)}, ${Math.round(point.y)}, ${process.pid})
+`;
+  const output = await runWindowsPowerShell(script, 10000);
+  const parts = String(output || '').trim().split('|');
+  if (parts.length < 4) throw new Error('No visible application window was found at the clicked point. Try Window snip again or use Full screen.');
+  const region = {
+    x: Number(parts[0]),
+    y: Number(parts[1]),
+    width: Number(parts[2]),
+    height: Number(parts[3]),
+  };
+  if (![region.x, region.y, region.width, region.height].every(Number.isFinite) || region.width < 20 || region.height < 20) {
+    throw new Error('The clicked window bounds could not be determined.');
+  }
+  return region;
 }
 
 async function copyFilePathsToClipboard(filePaths) {
@@ -1197,19 +1307,27 @@ function snipPayload(snip) {
   };
 }
 
-async function captureRectangularSnip(region) {
+async function captureRectangularSnip(region, rawOptions = {}) {
+  let captureRegion = { ...region };
   const displays = getDisplays();
-  const affectedEntries = displaysForRegion(region, displays);
+  let affectedEntries = displaysForRegion(captureRegion, displays);
   if (!affectedEntries.length) throw new Error('The selected rectangle does not intersect a display.');
-  if (affectedEntries.length !== 1 || !regionEqualsIntersection(region, affectedEntries[0].intersection)) {
-    throw new Error('Snips that span multiple displays are not supported yet. Select a rectangle within one display.');
+  if (affectedEntries.length !== 1 || !regionEqualsIntersection(captureRegion, affectedEntries[0].intersection)) {
+    if (!rawOptions.clipToDisplay) {
+      throw new Error('Snips that span multiple displays are not supported yet. Select a rectangle within one display.');
+    }
+    const largestEntry = [...affectedEntries].sort((a, b) => (
+      (b.intersection.width * b.intersection.height) - (a.intersection.width * a.intersection.height)
+    ))[0];
+    captureRegion = { ...largestEntry.intersection };
+    affectedEntries = [largestEntry];
   }
 
   const entry = affectedEntries[0];
   const displayIndex = displays.findIndex((display) => display.id === entry.display.id);
   const source = await captureSourceForDisplay(entry.display, Math.max(0, displayIndex));
   const imageSize = source.thumbnail.getSize();
-  const cropRect = cropRectForRegion(region, entry.display, imageSize);
+  const cropRect = cropRectForRegion(captureRegion, entry.display, imageSize);
   if (!cropRect || cropRect.width < 1 || cropRect.height < 1) {
     throw new Error('The selected rectangle could not be mapped to the screen capture.');
   }
@@ -1232,13 +1350,13 @@ async function captureRectangularSnip(region) {
     copyError = serializeError(error);
   }
 
-  await setLastCapture('snip', region);
+  await setLastCapture('snip', captureRegion);
   activeSnip = {
     id: crypto.randomUUID(),
     filePath,
     width: cropRect.width,
     height: cropRect.height,
-    region,
+    region: captureRegion,
     createdAt,
     copied,
     copyError,
@@ -1659,26 +1777,49 @@ function registerIpcHandlers() {
     }
   });
 
-  ipcMain.handle('ui:new-snip', async () => {
+  ipcMain.handle('ui:new-snip', async (_event, rawOptions) => {
     if (activeSession && ['recording', 'paused', 'stopping', 'finalizing'].includes(activeSession.state)) {
       throw new Error('Finish the current recording before capturing a snip.');
     }
 
-    let region = null;
-    try {
-      region = await selectRegionOnScreen('snip');
-    } catch (error) {
-      showMainWindow();
-      throw error;
+    const options = normalizeSnipCaptureOptions(rawOptions || {});
+    if (activeSelection) throw new Error('Finish or cancel the current screen selection first.');
+    if (options.delayMs) {
+      hideMainWindow();
+      await delay(options.delayMs);
     }
-    if (!region) {
-      showMainWindow();
-      return { cancelled: true };
+
+    let region = null;
+    if (options.mode === 'fullscreen') {
+      hideMainWindow();
+      await delay(SNIP_CAPTURE_SETTLE_MS);
+      region = fullscreenRegionAtCursor();
+    } else {
+      try {
+        region = await selectRegionOnScreen(options.mode === 'window' ? 'window-snip' : 'snip');
+      } catch (error) {
+        showMainWindow();
+        throw error;
+      }
+      if (!region) {
+        showMainWindow();
+        return { cancelled: true };
+      }
+      if (options.mode === 'window') {
+        const point = { x: region.x + Math.floor(region.width / 2), y: region.y + Math.floor(region.height / 2) };
+        await delay(SNIP_CAPTURE_SETTLE_MS);
+        try {
+          region = await findWindowRegionAtPoint(point);
+        } catch (error) {
+          showMainWindow();
+          throw error;
+        }
+      }
     }
 
     try {
       await delay(SNIP_CAPTURE_SETTLE_MS);
-      const result = await captureRectangularSnip(region);
+      const result = await captureRectangularSnip(region, { clipToDisplay: options.mode === 'window' });
       showMainWindow();
       broadcastEvent('snip-ready', result);
       return { cancelled: false, captured: true, result };

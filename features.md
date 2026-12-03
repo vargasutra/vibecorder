@@ -66,13 +66,18 @@ This document describes the features currently implemented in Vibecorder.
 
 ## Screenshot capture and image file handling
 
-- Rectangular screenshot capture through the same desktop-region selection overlay used for recording.
+- Rectangle screenshot capture through the same desktop-region selection overlay used for recording.
+- Window screenshot capture by clicking a visible top-level application window. Vibecorder resolves the Windows window bounds and excludes its own selection overlays from hit-testing.
+- Fullscreen screenshot capture for the monitor under the cursor, supporting multi-monitor setups one display at a time.
+- Optional 3, 5, or 10-second snip delay so menus, hover states, or window arrangements can be prepared before capture.
+- Snip mode and delay preferences persist across application restarts.
 - Captures use Chromium/Electron desktop capture at native screen resolution where available.
 - Screen coordinates are mapped into capture pixels, including negative monitor coordinates in multi-monitor layouts.
 - Snips are encoded and saved as PNG files.
 - Automatic clipboard copy uses Electron's current `ClipboardItem` image API with compatibility fallback for older image clipboard APIs.
 - Manual **Copy image** action reloads the saved PNG and places it back on the Windows image clipboard.
 - Clipboard copy failures are non-fatal: the PNG remains saved and the interface explains how to retry.
+- Windows spanning multiple displays are clipped to the largest intersecting monitor because mixed-monitor stitching is deferred; rectangle snips still require a single display.
 
 ## Dictation and transcription
 

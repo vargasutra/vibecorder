@@ -76,6 +76,12 @@
       return;
     }
     if (event.button !== 0) return;
+    if (config.mode === 'window-snip') {
+      const x = globalX(event.clientX);
+      const y = globalY(event.clientY);
+      window.vibecorderSelection.complete({ x: x - 6, y: y - 6, width: 12, height: 12 });
+      return;
+    }
     dragging = true;
     startX = globalX(event.clientX);
     startY = globalY(event.clientY);
@@ -121,9 +127,12 @@
       window.vibecorderSelection.cancel();
       return;
     }
-    const action = config.mode === 'snip' ? 'snip' : 'record';
-    document.title = config.mode === 'snip' ? 'Select snip area' : 'Select recording area';
-    hint.textContent = `Drag a rectangle over the area to ${action} · Esc or right-click to cancel`;
+    const isWindowSnip = config.mode === 'window-snip';
+    const action = config.mode === 'snip' || isWindowSnip ? 'snip' : 'record';
+    document.title = isWindowSnip ? 'Click a window to snip' : config.mode === 'snip' ? 'Select snip area' : 'Select recording area';
+    hint.textContent = isWindowSnip
+      ? 'Click the window to snip · Esc or right-click to cancel'
+      : `Drag a rectangle over the area to ${action} · Esc or right-click to cancel`;
     if (config.display.id !== config.displays[0].id) hint.style.display = 'none';
   });
 })();

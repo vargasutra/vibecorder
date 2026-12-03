@@ -98,7 +98,27 @@
             </select>
           </div>
 
-          <p class="settings-note">Snips are rectangular in this phase and must fit within one physical monitor. Floating video controls stay outside the capture when possible and are protected from capture.</p>
+          <div class="snip-option-grid">
+            <div class="option-row stacked-option">
+              <label for="snip-mode-select" class="row-label">Snip mode</label>
+              <select id="snip-mode-select" class="hud-select compact-select">
+                <option value="rectangle" selected>Rectangle</option>
+                <option value="window">Window</option>
+                <option value="fullscreen">Full screen</option>
+              </select>
+            </div>
+            <div class="option-row stacked-option">
+              <label for="snip-delay-select" class="row-label">Snip delay</label>
+              <select id="snip-delay-select" class="hud-select compact-select">
+                <option value="0" selected>None</option>
+                <option value="3000">3 seconds</option>
+                <option value="5000">5 seconds</option>
+                <option value="10000">10 seconds</option>
+              </select>
+            </div>
+          </div>
+
+          <p class="settings-note">Fullscreen snips capture the monitor under the cursor. Window snips capture the clicked visible window; windows spanning monitors are clipped to one display.</p>
         </div>
       </section>
 
