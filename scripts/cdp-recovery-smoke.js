@@ -20,6 +20,7 @@ const {
 
 const PORT = Number(process.env.VIBECORDER_CDP_PORT);
 const LAUNCH_TIMEOUT_MS = Number(process.env.VIBECORDER_CDP_LAUNCH_TIMEOUT_MS || (process.env.VIBECORDER_EXECUTABLE ? 60000 : 15000));
+const CONTROL_TIMEOUT_MS = Number(process.env.VIBECORDER_CDP_CONTROL_TIMEOUT_MS || (process.env.VIBECORDER_EXECUTABLE ? 45000 : 10000));
 const root = path.join(__dirname, '..');
 const tempRoot = path.join(os.tmpdir(), 'vibecorder');
 
@@ -121,7 +122,7 @@ async function waitForControlWindow() {
   const target = await waitFor('recording control window', async () => {
     const targets = await listPageTargets();
     return targets.find((candidate) => candidate.url.includes('/renderer/control/index.html')) || null;
-  }, 10000, 150);
+  }, CONTROL_TIMEOUT_MS, 150);
   const connection = new WebSocketConnection(target.webSocketDebuggerUrl);
   await connection.connect();
   await waitFor('control window readiness', () => evaluate(
@@ -146,6 +147,7 @@ async function main() {
   try {
     mainConnection = await connectMainWindow();
     await prepareMainWindow(mainConnection);
+    if (process.env.VIBECORDER_EXECUTABLE) await delay(2500);
     await evaluate(mainConnection, `document.getElementById('new-recording').click(); true`);
     const overlayChoice = await chooseOverlay();
     overlayConnection = overlayChoice.connection;
