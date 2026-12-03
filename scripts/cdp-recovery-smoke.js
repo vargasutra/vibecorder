@@ -19,6 +19,7 @@ const {
 } = require('./cdp-test-utils');
 
 const PORT = Number(process.env.VIBECORDER_CDP_PORT);
+const LAUNCH_TIMEOUT_MS = Number(process.env.VIBECORDER_CDP_LAUNCH_TIMEOUT_MS || (process.env.VIBECORDER_EXECUTABLE ? 60000 : 15000));
 const root = path.join(__dirname, '..');
 const tempRoot = path.join(os.tmpdir(), 'vibecorder');
 
@@ -46,7 +47,7 @@ async function connectMainWindow() {
   const target = await waitFor('Vibecorder main window target', async () => {
     const targets = await listPageTargets();
     return targets.find((candidate) => candidate.url.includes('/renderer/main/index.html')) || null;
-  }, 15000, 200);
+  }, LAUNCH_TIMEOUT_MS, 200);
   const connection = new WebSocketConnection(target.webSocketDebuggerUrl);
   await connection.connect();
   await connection.send('Page.enable').catch(() => {});
@@ -185,7 +186,7 @@ async function main() {
         innerWidth: window.innerWidth,
         innerHeight: window.innerHeight,
       })`);
-      return !state.hidden && state.recoveryOpen ? state : null;
+      return !state.hidden && state.recoveryOpen && state.innerWidth === 380 && state.innerHeight === 304 ? state : null;
     }, 10000, 150);
 
     if (bannerState.innerWidth !== 380 || bannerState.innerHeight !== 304) {
@@ -211,7 +212,7 @@ async function main() {
         innerWidth: window.innerWidth,
         innerHeight: window.innerHeight,
       })`);
-      return state.modeVideo && !state.resultHidden && state.path.endsWith('.mp4') && state.src ? state : null;
+      return state.modeVideo && !state.resultHidden && state.path.endsWith('.mp4') && state.src && state.innerWidth === 380 && state.innerHeight === 512 ? state : null;
     }, 30000, 250);
 
     if (!fs.existsSync(reviewState.path)) throw new Error(`Recovered MP4 does not exist: ${reviewState.path}`);
@@ -289,7 +290,7 @@ async function main() {
         innerWidth: window.innerWidth,
         innerHeight: window.innerHeight,
       })`);
-      return state.hidden ? state : null;
+      return state.hidden && state.innerWidth === 380 && state.innerHeight === 240 ? state : null;
     }, 8000, 150);
 
     if (fs.existsSync(discardDirectory)) throw new Error('Discard did not remove the interrupted capture directory.');

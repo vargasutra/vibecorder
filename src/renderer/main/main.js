@@ -763,8 +763,9 @@
   api.onEvent(handleApplicationEvent);
 
   loadSettingsOpenPreference();
-  syncHudState();
-  api.getRecoveryState().then(updateRecoveryState).catch(() => {});
+  api.getRecoveryState()
+    .then(updateRecoveryState)
+    .catch(() => syncHudState());
   refreshMicrophones();
   updatePromptPreview();
 })();
