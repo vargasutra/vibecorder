@@ -26,7 +26,7 @@ async function main() {
 
   try {
     await mainConnection.send('Page.enable').catch(() => {});
-    await evaluate(mainConnection, `window.localStorage.removeItem('vibecorder.settingsOpen'); true`);
+    await evaluate(mainConnection, `window.localStorage.removeItem('vibecorder.settingsOpen'); window.localStorage.removeItem('vibecorder.snipMode'); window.localStorage.removeItem('vibecorder.snipDelayMs'); true`);
     await mainConnection.send('Page.reload', { ignoreCache: true }).catch(() => {});
     await waitFor('main window readiness', async () => evaluate(
       mainConnection,

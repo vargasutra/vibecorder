@@ -111,6 +111,12 @@ This document describes the features currently implemented in Vibecorder.
 - Bundle export uses the currently edited prompt/instructions so manual corrections are included.
 - Export folders open in Explorer after creation while the zip remains available for upload-oriented workflows.
 
+## Packaging and distribution
+
+- Custom icon is embedded in the application executable, installer, uninstaller, shortcuts, and app windows.
+- Installer lifecycle validation covered silent install, Start Menu integration, upgrade from v0.5.1 to v0.6.0, launch of the installed app, real snip capture, silent uninstall, shortcut removal, and preservation of user application data.
+- Release executables are currently unsigned; README documents the Authenticode certificate path and electron-builder signing environment variables.
+
 ## Resilience and error handling
 
 - Canceling a selection returns to the main window without creating a recording.

@@ -79,6 +79,14 @@ The ffmpeg executable is configured to be unpacked from the ASAR archive so the 
 
 The application icon is generated with `node scripts/generate-icon.js`, which writes `build/icon.svg`, `build/icon.png`, and `build/icon.ico`. The PNG is used by application windows and the ICO by Windows packaging/installer shortcuts.
 
+## Code signing and Windows SmartScreen
+
+The current release executables are intentionally unsigned. Windows may show SmartScreen or publisher warnings because the files have no Authenticode signature and little reputation. That does not mean the build is malicious, but other users will reasonably be cautious.
+
+For personal use, signing is optional. For distribution, buy an Authenticode certificate from a certificate authority. An organization-validated certificate is normally cheaper but may still require SmartScreen reputation to build over time. An EV certificate uses stricter identity verification and often a hardware token, and generally reduces initial trust friction, but it costs more and does not make unsafe software inherently safe.
+
+electron-builder can sign Windows builds automatically when the certificate is supplied through environment variables such as `WIN_CSC_LINK`/`WIN_CSC_KEY_PASSWORD` or `CSC_LINK`/`CSC_KEY_PASSWORD`. Store the certificate and password outside the repository, preferably in a secrets manager. Never commit either one. After signing, verify the installer and portable executable with `Get-AuthenticodeSignature` in PowerShell and confirm the status is `Valid`.
+
 ## Configuration
 
 Hotkey assignments and the most recent successful capture region are stored in the application-data directory and restored on the next launch.
