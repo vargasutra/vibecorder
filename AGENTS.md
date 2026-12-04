@@ -12,6 +12,7 @@ This file is the durable project handoff for future developers and coding agents
 - Important dependencies: `@huggingface/transformers`, ONNX Runtime, and `ffmpeg-static`
 - The working tree may contain generated local artifacts that are intentionally untracked; check `git status` before assuming anything important is missing.
 - `dist/` and `build/whisper-models/` are intentionally ignored by Git.
+- Preferred active working copy on the owner's primary machine: `C:\dev\vibecorder`. Do not keep the active development checkout inside Google Drive or another cloud-synced folder; syncing `node_modules/`, `dist/`, and model artifacts caused unnecessary upload traffic and file-locking problems.
 
 The 0.6.1 source fix was committed as `a29daef` and merged with a remote README edit in `c9f1dca`. This handoff may be committed after those hashes, so use `git log` rather than treating those hashes as the permanent head.
 
@@ -64,9 +65,11 @@ Requirements:
 - npm 10 or newer
 - Git
 
-Fresh checkout:
+Fresh checkout, preferably outside cloud-synced folders:
 
 ```powershell
+mkdir C:\dev
+cd C:\dev
 git clone https://github.com/vargasutra/vibecorder.git
 cd vibecorder
 npm install
