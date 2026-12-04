@@ -2,6 +2,8 @@
 
 This handoff summarizes the recommended website updates for `vibecorder.app` after the Vibecorder 0.6.1 release.
 
+> **Status update:** these recommendations have now been implemented. GitHub Release `v0.6.1` is published, the live site links to it, the Whisper/privacy/FAQ/download sections are present, the shortcut spacing bug is fixed, SEO/Open Graph metadata exists, and SHA-256 hashes are published. The remaining polish item is optional: make **Download installer** and **Download portable** link directly to their respective release assets rather than both linking to `/releases/latest`. The rest of this document is retained as the original implementation checklist/reference.
+
 ## Current site status
 
 The site already looks clean, confident, and professional. The screenshots communicate the product well, and the existing structure is strong:
@@ -222,15 +224,16 @@ The application is not currently code-signed. This is expected for unsigned soft
 
 ## 8. Implementation checklist
 
-- [ ] Create GitHub Release `v0.6.1`
-- [ ] Upload `Vibecorder-Setup-0.6.1-x64.exe`
-- [ ] Upload `Vibecorder-Portable-0.6.1-x64.exe`
-- [ ] Update main download button to the real installer download or latest release page
-- [ ] Add a secondary portable download link
-- [ ] Add `Latest release: v0.6.1`
-- [ ] Replace the Whisper feature card with the stronger bundled/offline copy
-- [ ] Add the local/privacy section
-- [ ] Fix `BackspaceorDelete` spacing on the shortcuts page
-- [ ] Update SEO meta title/description
-- [ ] Consider adding an Open Graph social-share image
-- [ ] Optionally publish SHA-256 hashes in a verify-download details section
+- [x] Create GitHub Release `v0.6.1`
+- [x] Upload `Vibecorder-Setup-0.6.1-x64.exe`
+- [x] Upload `Vibecorder-Portable-0.6.1-x64.exe`
+- [x] Update main download button to the real installer download or latest release page
+- [x] Add a secondary portable download link
+- [x] Add `Latest release: v0.6.1`
+- [x] Replace the Whisper feature card with the stronger bundled/offline copy
+- [x] Add the local/privacy section
+- [x] Fix `BackspaceorDelete` spacing on the shortcuts page
+- [x] Update SEO meta title/description
+- [x] Consider adding an Open Graph social-share image
+- [x] Optionally publish SHA-256 hashes in a verify-download details section
+- [ ] Optional polish: link installer and portable buttons directly to their respective release assets instead of `/releases/latest`

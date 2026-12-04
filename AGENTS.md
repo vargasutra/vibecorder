@@ -16,45 +16,39 @@ This file is the durable project handoff for future developers and coding agents
 
 The 0.6.1 source fix was committed as `a29daef` and merged with a remote README edit in `c9f1dca`. This handoff may be committed after those hashes, so use `git log` rather than treating those hashes as the permanent head.
 
-## Immediate unfinished release task
+## Release state
 
-**Vibecorder 0.6.1 has been built and locally validated, but the GitHub Release has not yet been created.**
+**Vibecorder 0.6.1 has been published to GitHub Releases.**
 
-The download buttons on `https://vibecorder.app` currently point to the repository, not to real binaries. The website can point to:
+Release page:
+
+```text
+https://github.com/vargasutra/vibecorder/releases/tag/v0.6.1
+```
+
+Latest-release redirect:
 
 ```text
 https://github.com/vargasutra/vibecorder/releases/latest
 ```
 
-but that URL will not work until the first release exists.
-
-If the original local artifacts are still available, they are the preferred binaries to upload because they were end-to-end validated:
+Published assets are the exact locally validated binaries:
 
 ```text
-dist\Vibecorder-Setup-0.6.1-x64.exe
+Vibecorder-Setup-0.6.1-x64.exe
 SHA256: 866E1A3FE7E60161B3DB7A656A5688020079D681347DD760424C8AA0E379DBF9
-Size: approximately 265 MB
+Size: 277,484,383 bytes, approximately 265 MB
 
-dist\Vibecorder-Portable-0.6.1-x64.exe
+Vibecorder-Portable-0.6.1-x64.exe
 SHA256: 72C82D533E73FBE3F52BC39CAEF400BC36F4E8440D3E18390C62824464A4F9AF
-Size: approximately 230 MB
+Size: 240,970,142 bytes, approximately 230 MB
+
+SHA256SUMS.txt is also attached to the release.
 ```
 
-If those files were lost, rebuild them from the 0.6.1 source. Do not assume a rebuilt binary will have the same hash even when built from the same commit; packaging timestamps and binary layout can make builds non-deterministic.
+The GitHub API-reported asset digests were verified to match those local SHA-256 hashes after upload. Do not assume future rebuilt binaries will have the same hash even when built from the same commit; packaging timestamps and binary layout can make builds non-deterministic.
 
-Manual release shape:
-
-```powershell
-npm run smoke
-npm run dist
-gh release create v0.6.1 `
-  dist/Vibecorder-Setup-0.6.1-x64.exe `
-  dist/Vibecorder-Portable-0.6.1-x64.exe `
-  --title "Vibecorder 0.6.1" `
-  --notes "Fixes local Whisper dictation and bundles the quantized offline Whisper model. Windows binaries are currently unsigned, so SmartScreen may warn."
-```
-
-Consider adding a `SHA256SUMS.txt` asset. Do not create a GitHub Actions release workflow unless the owner asks; that was considered but deferred because the owner preferred uploading the exact locally validated artifacts rather than cloud-rebuilt artifacts.
+The manual upload took a long time because the owner's upload connection is slow. For future releases, consider a GitHub Actions Windows release workflow so large binaries are built and uploaded cloud-side. Do not add such a workflow unless the owner asks; the 0.6.1 release intentionally used the exact locally validated artifacts.
 
 ## Fresh-machine setup
 
@@ -198,10 +192,10 @@ Relevant handoff files:
 
 Important website facts:
 
-- Download buttons currently need real GitHub Release targets.
-- The website should emphasize bundled offline Whisper dictation, local processing, no account, and no cloud transcription.
-- The shortcuts page had a small spacing bug: `BackspaceorDelete` should be `Backspace or Delete`.
-- The site already includes a Buy Me a Coffee link: `https://buymeacoffee.com/vibecorder`.
+- The site has been updated for v0.6.1 and now emphasizes bundled offline Whisper dictation, local processing, no account, no cloud transcription, and privacy.
+- Download buttons currently point to `https://github.com/vargasutra/vibecorder/releases/latest`, which is live. A future polish item is to make **Download installer** and **Download portable** link directly to their respective release assets rather than both linking to the release page.
+- The shortcuts-page spacing bug was fixed: it now correctly says `Backspace or Delete`.
+- The site includes a Buy Me a Coffee link: `https://buymeacoffee.com/vibecorder`.
 
 ## Product direction and owner preferences
 
