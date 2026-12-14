@@ -156,6 +156,8 @@ assert.ok(mainRenderer.includes('snipCaptureOptions') && mainRenderer.includes('
 assert.ok(mainRenderer.includes('outputFormat') && mainRenderer.includes('vibecorder.outputFormat'), 'renderer output format persistence is missing');
 assert.ok(mainRenderer.includes('dictation-progress') && mainRenderer.includes('transcriptionInProgress'), 'renderer dictation progress state handling is missing');
 assert.ok(mainRenderer.includes('Important moments:') && mainRenderer.includes('importantMomentsMs'), 'renderer important-moment prompt generation is missing');
+assert.ok(mainRenderer.includes('helpPopoverOpen') && mainRenderer.includes('renderHelpShortcutSummary'), 'renderer quick-help state and shortcut summary are missing');
+assert.ok(mainRenderer.includes('helpCustomizeShortcuts') && mainRenderer.includes('closeCapturePopovers'), 'renderer quick-help/hotkey popover coordination is missing');
 
 const mainHtml = fs.readFileSync(path.join(root, 'src/renderer/main/index.html'), 'utf8');
 assert.ok(mainHtml.includes('id="new-snip"'), 'main UI is missing the New snip button');
@@ -174,8 +176,17 @@ assert.ok(mainHtml.includes('id="copy-video-file"'), 'main UI is missing the cop
 assert.ok(mainHtml.includes('id="agent-bundle"'), 'main UI is missing the agent-bundle export action');
 assert.ok(mainHtml.includes('id="snip-mode-select"') && mainHtml.includes('id="snip-delay-select"'), 'main UI is missing snip mode and delay controls');
 assert.ok(mainHtml.includes('id="output-format-select"') && mainHtml.includes('value="both"'), 'main UI is missing video output format controls');
+assert.ok(mainHtml.includes('id="help-button"') && mainHtml.includes('id="help-popover"'), 'main UI is missing the quick-help affordance');
+assert.ok(mainHtml.includes('id="help-customize-shortcuts"') && mainHtml.includes('id="help-shortcut-summary"'), 'quick help does not expose shortcut discovery/customization');
+assert.ok(mainHtml.includes('Choose WebM once in Capture settings'), 'quick help does not explain how to make WebM the default video format');
+assert.ok((mainHtml.match(/class="persisted-chip"/g) || []).length === 3, 'persisted capture defaults are not clearly labeled');
 const mainIds = [...mainHtml.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
 assert.strictEqual(new Set(mainIds).size, mainIds.length, 'main UI contains duplicate element IDs');
+
+const mainCss = fs.readFileSync(path.join(root, 'src/renderer/main/style.css'), 'utf8');
+assert.ok(mainCss.includes('.help-popover') && mainCss.includes('.help-content'), 'quick-help popover styling is missing');
+assert.ok(mainCss.includes('.persisted-chip') && mainCss.includes('.option-label-row'), 'auto-saved settings label styling is missing');
+assert.ok(mainCss.includes('.compact-select { flex: 0 0 auto; width: 112px; height: 30px;'), 'compact capture selects must not use their width as vertical flex-basis in stacked settings');
 
 const controlHtml = fs.readFileSync(path.join(root, 'src/renderer/control/index.html'), 'utf8');
 assert.ok(controlHtml.includes('id="mark"'), 'recording controls are missing the important-moment mark button');
@@ -192,7 +203,9 @@ assert.ok(mainProcess.includes("selectRegionOnScreen(options.mode === 'window' ?
 assert.ok(mainProcess.includes('normalizeSnipCaptureOptions') && mainProcess.includes('fullscreenRegionAtCursor'), 'main process fullscreen/delayed snip support is missing');
 assert.ok(mainProcess.includes('findWindowRegionAtPoint') && mainProcess.includes('VibecorderWindowLookup'), 'main process window snip support is missing');
 assert.ok(mainProcess.includes('HUD_SIZES'), 'main process is missing adaptive HUD size definitions');
+assert.ok(mainProcess.includes('setupExpanded: { width: HUD_WIDTH, height: 536 }') && mainProcess.includes('setupRecoveryExpanded: { width: HUD_WIDTH, height: 600 }'), 'expanded HUD sizes must fit the full capture-settings form');
 assert.ok(mainProcess.includes("ipcMain.handle('ui:set-hud-state'"), 'main process adaptive HUD resize IPC is missing');
+assert.ok(mainProcess.includes('helpOpen'), 'main process does not expand the HUD for quick help');
 assert.ok(mainProcess.includes('frame: false'), 'compact HUD must use the custom frameless window shell');
 assert.ok(mainProcess.includes('resizable: false'), 'compact HUD must remain fixed-width instead of inheriting the old large resizable window');
 assert.ok(mainProcess.includes('thickFrame: false'), 'compact HUD must avoid invisible Windows sizing borders that enlarge its real screen footprint');

@@ -33,6 +33,14 @@ async function waitForMainReady(connection) {
   ));
 }
 
+async function reloadMainWindow(connection) {
+  await connection.send('Page.bringToFront').catch(() => {});
+  await connection.send('Page.reload', { ignoreCache: true }).catch(() => {});
+  await waitForMainReady(connection);
+  await connection.send('Page.bringToFront').catch(() => {});
+  await delay(1000);
+}
+
 function hotkeyState(connection) {
   return evaluate(connection, 'window.vibecorder.getHotkeyState()');
 }
@@ -138,8 +146,7 @@ async function main() {
   let originalAssignments = null;
   try {
     await evaluate(mainConnection, `window.localStorage.removeItem('vibecorder.settingsOpen'); true`);
-    await mainConnection.send('Page.reload', { ignoreCache: true }).catch(() => {});
-    await waitForMainReady(mainConnection);
+    await reloadMainWindow(mainConnection);
 
     const initialHotkeys = await hotkeyState(mainConnection);
     originalAssignments = Object.fromEntries(initialHotkeys.actions.map((action) => [action.action, action.accelerator]));
@@ -161,6 +168,49 @@ async function main() {
       throw new Error('Repeat button is not disabled/explained when no previous capture exists.');
     }
 
+    await evaluate(mainConnection, `document.getElementById('toggle-capture-settings').click(); true`);
+    const settingsLayout = await waitFor('expanded auto-saved settings layout', async () => {
+      const state = await evaluate(mainConnection, `({
+        height: window.innerHeight,
+        settingsVisible: getComputedStyle(document.querySelector('.setup-settings')).display !== 'none',
+        chips: document.querySelectorAll('.persisted-chip').length,
+        horizontalOverflow: Array.from(document.querySelectorAll('.option-label-row')).some((row) => row.scrollWidth > row.clientWidth),
+        noteBottom: document.querySelector('.settings-note').getBoundingClientRect().bottom,
+        settingsBottom: document.querySelector('.setup-settings').getBoundingClientRect().bottom,
+        footerTop: document.querySelector('.hud-footer').getBoundingClientRect().top,
+      })`);
+      return state.settingsVisible && state.height === 536 && state.chips === 3 && !state.horizontalOverflow && state.noteBottom <= state.settingsBottom + 1 && state.settingsBottom <= state.footerTop ? state : null;
+    }, 5000, 100);
+    await evaluate(mainConnection, `document.getElementById('toggle-capture-settings').click(); true`);
+
+    await evaluate(mainConnection, `document.getElementById('help-button').click(); true`);
+    const helpPanelState = await waitFor('expanded quick-help popover', async () => {
+      const state = await evaluate(mainConnection, `({
+        hidden: document.getElementById('help-popover').classList.contains('hidden'),
+        height: window.innerHeight,
+        shortcutRows: document.querySelectorAll('.help-shortcut-row').length,
+        persistedChips: document.querySelectorAll('.persisted-chip').length,
+        text: document.getElementById('help-popover').textContent,
+      })`);
+      return !state.hidden && state.height === 536 && state.shortcutRows === 7 && state.persistedChips === 3 && state.text.includes('Choose WebM once in Capture settings') ? state : null;
+    }, 5000, 100);
+
+    await evaluate(mainConnection, `document.getElementById('help-customize-shortcuts').click(); true`);
+    const helpToHotkeysState = await waitFor('shortcut editor opened from quick help', async () => {
+      const state = await evaluate(mainConnection, `({
+        helpHidden: document.getElementById('help-popover').classList.contains('hidden'),
+        hotkeysHidden: document.getElementById('hotkey-popover').classList.contains('hidden'),
+        rows: document.querySelectorAll('.hotkey-row').length,
+        height: window.innerHeight,
+      })`);
+      return state.helpHidden && !state.hotkeysHidden && state.rows === 7 && state.height === 536 ? state : null;
+    }, 5000, 100);
+    await evaluate(mainConnection, `document.getElementById('close-hotkeys').click(); true`);
+    await waitFor('hotkeys resumed after quick-help handoff', async () => {
+      const state = await hotkeyState(mainConnection);
+      return !state.suspended ? state : null;
+    }, 5000, 100);
+
     await evaluate(mainConnection, `document.getElementById('hotkeys-button').click(); true`);
     const suspendedState = await waitFor('hotkeys suspended while editor is open', async () => {
       const state = await hotkeyState(mainConnection);
@@ -172,7 +222,7 @@ async function main() {
         rows: document.querySelectorAll('.hotkey-row').length,
         height: window.innerHeight,
       })`);
-      return !state.hidden && state.rows === 6 && state.height === 480 ? state : null;
+      return !state.hidden && state.rows === 7 && state.height === 536 ? state : null;
     }, 5000, 100);
     if (!suspendedState.actions.every((action) => !action.registered)) {
       throw new Error('Global hotkeys were not suspended while the editor was open.');
@@ -207,8 +257,11 @@ async function main() {
       return snip && snip.accelerator === snip.defaultAccelerator ? state : null;
     }, 5000, 100);
 
+    const globalSnipHotkeyState = await evaluate(mainConnection, `window.vibecorder.setHotkey('newSnip', 'CommandOrControl+Shift+K')`);
+    const globalSnipHotkey = globalSnipHotkeyState.actions.find((action) => action.action === 'newSnip');
+    if (!globalSnipHotkey.registered) throw new Error(`The test-specific global snip hotkey did not register: ${globalSnipHotkey.error || 'unknown registration failure'}`);
     await evaluate(mainConnection, `window.vibecorder.setHotkey('cancelSelection', 'CommandOrControl+Shift+C')`);
-    pressCtrlShift(0x53);
+    pressCtrlShift(0x4B);
     await waitFor('snip overlay opened by an operating-system global hotkey', async () => {
       const targets = await listPageTargets();
       return targets.some((target) => target.url.includes('/renderer/overlay/index.html')) ? true : null;
@@ -226,8 +279,7 @@ async function main() {
     const firstRepeatState = await repeatState(mainConnection);
     if (!firstRepeatState.available || firstRepeatState.type !== 'snip') throw new Error(`Main process did not expose the snip repeat state: ${JSON.stringify(firstRepeatState)}`);
 
-    await mainConnection.send('Page.reload', { ignoreCache: true }).catch(() => {});
-    await waitForMainReady(mainConnection);
+    await reloadMainWindow(mainConnection);
     const reloadedRepeatButton = await waitFor('repeat state after renderer reload', async () => {
       const state = await evaluate(mainConnection, `({
         disabled: document.getElementById('repeat-last').disabled,
@@ -257,6 +309,15 @@ async function main() {
 
     console.log(JSON.stringify({
       ok: true,
+      quickHelp: {
+        settingsExpandedHeight: settingsLayout.height,
+        autoSavedLabelsFit: !settingsLayout.horizontalOverflow && settingsLayout.noteBottom <= settingsLayout.settingsBottom + 1 && settingsLayout.settingsBottom <= settingsLayout.footerTop,
+        expandedHeight: helpPanelState.height,
+        shortcutRows: helpPanelState.shortcutRows,
+        persistedChips: helpPanelState.persistedChips,
+        explainsWebmDefault: helpPanelState.text.includes('Choose WebM once in Capture settings'),
+        customizeOpenedHotkeys: helpToHotkeysState.rows === 7 && !helpToHotkeysState.hotkeysHidden,
+      },
       hotkeys: {
         actions: initialHotkeys.actions.length,
         suspendedWhileEditing: true,

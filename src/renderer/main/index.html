@@ -14,6 +14,9 @@
         <span>Vibecorder</span>
       </div>
       <div class="titlebar-actions">
+        <button id="help-button" class="titlebar-btn" type="button" title="Quick help" aria-label="Quick help">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 9a2.9 2.9 0 1 1 4.4 2.5c-1 .7-1.6 1.2-1.6 2.5"></path><path d="M12 17.5h.01"></path></svg>
+        </button>
         <button id="hotkeys-button" class="titlebar-btn" type="button" title="Keyboard shortcuts" aria-label="Keyboard shortcuts">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"></rect><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M9 14h6"></path></svg>
         </button>
@@ -99,7 +102,10 @@
               </select>
             </div>
             <div class="option-row stacked-option">
-              <label for="output-format-select" class="row-label">Video format</label>
+              <div class="option-label-row">
+                <label for="output-format-select" class="row-label">Video format</label>
+                <span class="persisted-chip">Auto-saved</span>
+              </div>
               <select id="output-format-select" class="hud-select compact-select">
                 <option value="mp4" selected>MP4</option>
                 <option value="webm">WebM</option>
@@ -110,7 +116,10 @@
 
           <div class="snip-option-grid">
             <div class="option-row stacked-option">
-              <label for="snip-mode-select" class="row-label">Snip mode</label>
+              <div class="option-label-row">
+                <label for="snip-mode-select" class="row-label">Snip mode</label>
+                <span class="persisted-chip">Auto-saved</span>
+              </div>
               <select id="snip-mode-select" class="hud-select compact-select">
                 <option value="rectangle" selected>Rectangle</option>
                 <option value="window">Window</option>
@@ -118,7 +127,10 @@
               </select>
             </div>
             <div class="option-row stacked-option">
-              <label for="snip-delay-select" class="row-label">Snip delay</label>
+              <div class="option-label-row">
+                <label for="snip-delay-select" class="row-label">Snip delay</label>
+                <span class="persisted-chip">Auto-saved</span>
+              </div>
               <select id="snip-delay-select" class="hud-select compact-select">
                 <option value="0" selected>None</option>
                 <option value="3000">3 seconds</option>
@@ -128,7 +140,7 @@
             </div>
           </div>
 
-          <p class="settings-note">Fullscreen snips capture the monitor under the cursor. Window snips capture the clicked visible window; windows spanning monitors are clipped to one display.</p>
+          <p class="settings-note">Fullscreen captures the monitor under the cursor. Window snips use the clicked window and are clipped to one display.</p>
         </div>
       </section>
 
@@ -201,6 +213,36 @@
       <div class="hotkey-footer">
         <button type="button" id="reset-hotkeys">Reset defaults</button>
         <span id="hotkey-message"></span>
+      </div>
+    </section>
+
+    <section id="help-popover" class="help-popover hidden" aria-label="Quick help">
+      <div class="help-header">
+        <strong>Quick help</strong>
+        <button type="button" id="close-help" class="help-close" aria-label="Close quick help">×</button>
+      </div>
+      <div class="help-content">
+        <section class="help-section">
+          <strong>Capture</strong>
+          <p>Choose <strong>New recording</strong> or <strong>New snip</strong>, then drag a region. Esc or right-click cancels. Window, full-screen, and delayed snips are in Capture settings.</p>
+        </section>
+        <section class="help-section">
+          <strong>Saved defaults</strong>
+          <p>Choose WebM once in Capture settings to make it your default video format. Vibecorder remembers video format, snip mode, snip delay, and whether Capture settings is expanded.</p>
+        </section>
+        <section class="help-section">
+          <strong>While recording</strong>
+          <p>Use the floating controls to pause, resume, mark important moments, or stop. Marks become pause-aware timestamps in the final prompt.</p>
+        </section>
+        <section class="help-section">
+          <strong>Review and handoff</strong>
+          <p>Preview the capture, dictate or type instructions, then copy the agent prompt or create an agent bundle. Attach or paste the video/PNG separately when your chat requires it.</p>
+        </section>
+        <section class="help-section">
+          <strong>Current shortcuts</strong>
+          <div id="help-shortcut-summary" class="help-shortcut-summary">Loading shortcuts…</div>
+          <button type="button" id="help-customize-shortcuts" class="help-customize">Customize shortcuts</button>
+        </section>
       </div>
     </section>
 

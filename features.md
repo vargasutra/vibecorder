@@ -7,10 +7,13 @@ This document describes the features currently implemented in Vibecorder.
 - Compact adaptive HUD: small capture strip when idle, expandable capture settings, and dedicated video/snip review states.
 - Frameless custom title bar with drag, minimize, close, and capture-setup/review navigation.
 - Custom application, installer, uninstaller, and taskbar icon combining the recording and snipping concepts; icon assets are generated reproducibly from `scripts/generate-icon.js`.
-- Window size is state-dependent and controlled by the main process: compact setup, expanded settings, video review, and snip review.
+- Window size is state-dependent and controlled by the main process: compact setup, expanded settings, video review, and snip review. Expanded settings use enough vertical space for the full video/snip settings form instead of clipping lower controls.
 - Invisible Windows sizing borders are disabled so the compact HUD's real screen footprint matches its intended size.
 - Adaptive resizing keeps the HUD inside the visible monitor work area.
 - Capture-settings expansion preference is remembered locally.
+- In-app quick help is available from the title bar and summarizes the capture flow, saved defaults, recording controls, review/handoff flow, and current shortcut assignments without requiring the user to read external documentation first.
+- Quick help can hand off directly to the interactive shortcut editor.
+- Video format, snip mode, and snip delay controls are labeled as auto-saved so users can tell those selections become future defaults.
 - Repeat last capture reuses the most recent successful video or snip rectangle without requiring the user to redraw it.
 - Repeat state survives application restart and is disabled with an explanatory label before the first capture.
 - Snipping Tool-style desktop region selection with a draggable rectangle.
@@ -153,8 +156,8 @@ This document describes the features currently implemented in Vibecorder.
 - Windows portable output: `Vibecorder-Portable-0.6.1-x64.exe`.
 - Installer and portable artifacts use distinct filenames.
 - Bundled `ffmpeg` is unpacked from the ASAR archive so the main process can execute it.
-- Smoke tests cover JavaScript syntax, required renderer files, geometry helpers, WAV decoding/resampling, bundled ffmpeg, ONNX Runtime presence, prompt disclaimers, snip UI/IPC wiring, and packaging regression settings.
-- Dependency-free Chrome DevTools Protocol validation scripts can drive real snip and video captures. The snip harness verifies the PNG file, preview, adaptive window sizes, automatic image copy, manual image copy, and prompt copy against the Windows clipboard. The video harness verifies MP4 creation, control-bar layout, pause/resume behavior, important-moment marks in the final prompt, review-mode sizing, preview readiness, prompt copy, and repeated video capture geometry. A hotkey/repeat harness verifies accelerator validation, duplicate rejection, shortcut editing, real operating-system global-hotkey delivery, cancellation, persistence-facing state, and repeated snip geometry.
+- Smoke tests cover JavaScript syntax, required renderer files, geometry helpers, WAV decoding/resampling, bundled ffmpeg, ONNX Runtime presence, prompt disclaimers, snip UI/IPC wiring, quick-help wiring, and packaging regression settings.
+- Dependency-free Chrome DevTools Protocol validation scripts can drive real snip and video captures. The snip harness verifies the PNG file, preview, adaptive window sizes, automatic image copy, manual image copy, and prompt copy against the Windows clipboard. The video harness verifies MP4 creation, control-bar layout, pause/resume behavior, important-moment marks in the final prompt, review-mode sizing, preview readiness, prompt copy, and repeated video capture geometry. A hotkey/repeat harness verifies quick-help visibility/content/adaptive sizing, the quick-help-to-shortcut-editor handoff, accelerator validation, duplicate rejection, shortcut editing, real operating-system global-hotkey delivery, cancellation, persistence-facing state, and repeated snip geometry.
 - The crash-recovery CDP harness starts a real recording, force-kills the application process tree, relaunches it, verifies the recovery banner and adaptive recovery window size, performs recovery, validates the recovered MP4 and prompt copy, and verifies confirmation-based discard behavior.
 - The dictation CDP harness verifies bundled quantized-model seeding, main-process Whisper transcription through the preload IPC bridge, and preserved WAV output in an isolated application-data directory.
 - Windows packaging currently skips electron-builder's ASAR-integrity resource embedding because that step produced a packaged executable whose renderer crashed during validation.

@@ -47,9 +47,9 @@ The bundled ONNX Whisper files come from `Xenova/whisper-tiny.en` and are licens
 
 ## Full usage flow
 
-1. Open Vibecorder. The compact HUD starts as a small capture strip; expand **Capture settings** only when you need microphone, system-audio, or frame-rate options.
+1. Open Vibecorder. The compact HUD starts as a small capture strip; expand **Capture settings** only when you need microphone, system-audio, or frame-rate options. Click the **?** button in the title bar for in-app quick help, current shortcuts, and direct access to shortcut customization.
 2. Optionally expand **Capture settings** and enable microphone and/or system audio. These choices are independent of post-capture dictation.
-3. Choose a microphone, frame rate, and video output format: MP4, WebM, or Both. MP4 remains the compatibility-oriented default; WebM can be useful in browser or AI-video pipelines.
+3. Choose a microphone, frame rate, and video output format: MP4, WebM, or Both. MP4 remains the compatibility-oriented factory default; WebM can be useful in browser or AI-video pipelines. The selected video format is remembered automatically, so choosing WebM once makes it the default for future recordings.
 4. Click **New recording** for video or **New snip** for a screenshot. After a successful capture, **Repeat last capture** can reuse the same capture type and rectangle without dragging again.
 5. Choose the snip mode in **Capture settings**: Rectangle, Window, or Full screen, with an optional 3/5/10-second preparation delay. Rectangle snips use the normal drag overlay; window snips capture the clicked visible window; fullscreen snips capture the monitor under the cursor. Cross-monitor rectangles are supported for video; screenshots are captured from one physical monitor at a time.
 6. Use the keyboard button in the title bar to configure global shortcuts. Defaults are Ctrl+Shift+R for recording, Ctrl+Shift+S for snips, Ctrl+Shift+X for repeat, Ctrl+Shift+P for pause/resume, Ctrl+Shift+M for important moments, and Ctrl+Shift+O for stop. Shortcuts can be changed, cleared individually, or reset to defaults; they are suspended while being edited.

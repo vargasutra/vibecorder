@@ -20,9 +20,9 @@ const CONTROL_HEIGHT = 58;
 const HUD_WIDTH = 380;
 const HUD_SIZES = {
   setup: { width: HUD_WIDTH, height: 240 },
-  setupExpanded: { width: HUD_WIDTH, height: 480 },
+  setupExpanded: { width: HUD_WIDTH, height: 536 },
   setupRecovery: { width: HUD_WIDTH, height: 304 },
-  setupRecoveryExpanded: { width: HUD_WIDTH, height: 544 },
+  setupRecoveryExpanded: { width: HUD_WIDTH, height: 600 },
   video: { width: HUD_WIDTH, height: 512 },
   snip: { width: HUD_WIDTH, height: 560 },
 };
@@ -163,11 +163,12 @@ function resizeMainWindowForHudState(rawState) {
   if (!['setup', 'video', 'snip'].includes(view)) return false;
   const settingsOpen = Boolean(rawState && rawState.settingsOpen);
   const hotkeysOpen = Boolean(rawState && rawState.hotkeysOpen);
+  const helpOpen = Boolean(rawState && rawState.helpOpen);
   const recoveryVisible = Boolean(rawState && rawState.recoveryVisible);
   let key = view;
   if (view === 'setup') {
-    if ((settingsOpen || hotkeysOpen) && recoveryVisible) key = 'setupRecoveryExpanded';
-    else if (settingsOpen || hotkeysOpen) key = 'setupExpanded';
+    if ((settingsOpen || hotkeysOpen || helpOpen) && recoveryVisible) key = 'setupRecoveryExpanded';
+    else if (settingsOpen || hotkeysOpen || helpOpen) key = 'setupExpanded';
     else if (recoveryVisible) key = 'setupRecovery';
   }
   const size = HUD_SIZES[key];

@@ -10,6 +10,11 @@
     recordingHotkeyLabel: document.getElementById('recording-hotkey-label'),
     snipHotkeyLabel: document.getElementById('snip-hotkey-label'),
     hotkeysButton: document.getElementById('hotkeys-button'),
+    helpButton: document.getElementById('help-button'),
+    helpPopover: document.getElementById('help-popover'),
+    closeHelp: document.getElementById('close-help'),
+    helpShortcutSummary: document.getElementById('help-shortcut-summary'),
+    helpCustomizeShortcuts: document.getElementById('help-customize-shortcuts'),
     hotkeyPopover: document.getElementById('hotkey-popover'),
     closeHotkeys: document.getElementById('close-hotkeys'),
     hotkeyList: document.getElementById('hotkey-list'),
@@ -83,6 +88,7 @@
   let hotkeyState = null;
   let hotkeyCaptureAction = null;
   let hotkeyPopoverOpen = false;
+  let helpPopoverOpen = false;
 
   function errorText(error) {
     if (!error) return 'Unknown error';
@@ -123,7 +129,7 @@
     elements.setupButton.title = setupTitle;
     elements.setupButton.setAttribute('aria-label', setupTitle);
     elements.footerHint.textContent = currentView === 'setup' ? 'Compact mode' : currentView === 'video' ? 'Video review' : 'Snip review';
-    api.setHudState({ view: currentView, settingsOpen: effectiveSettingsOpen, recoveryVisible, hotkeysOpen: hotkeyPopoverOpen }).catch(() => {});
+    api.setHudState({ view: currentView, settingsOpen: effectiveSettingsOpen, recoveryVisible, hotkeysOpen: hotkeyPopoverOpen, helpOpen: helpPopoverOpen }).catch(() => {});
   }
 
   function setView(view) {
@@ -358,7 +364,7 @@
   }
 
   async function repeatLastCapture() {
-    if (hotkeyPopoverOpen) closeHotkeyPopover();
+    closeCapturePopovers();
     if (!repeatCaptureState || !repeatCaptureState.available) {
       setStatus('There is no previous capture region to repeat yet.', 'error');
       return;
@@ -386,7 +392,7 @@
   }
 
   async function startNewRecording() {
-    if (hotkeyPopoverOpen) closeHotkeyPopover();
+    closeCapturePopovers();
     if (elements.recordMic.checked && !microphoneDevices.length) {
       setStatus('No microphone is available. Uncheck microphone recording or connect a microphone first.', 'error');
       return;
@@ -409,7 +415,7 @@
   }
 
   async function startNewSnip() {
-    if (hotkeyPopoverOpen) closeHotkeyPopover();
+    closeCapturePopovers();
     const options = snipCaptureOptions();
     setCaptureButtonsDisabled(true);
     const delayText = options.delayMs ? ' after the ' + Math.round(options.delayMs / 1000) + '-second delay' : '';
@@ -651,9 +657,29 @@
     }
   }
 
+  function renderHelpShortcutSummary() {
+    elements.helpShortcutSummary.textContent = '';
+    if (!hotkeyState || !hotkeyState.actions || !hotkeyState.actions.length) {
+      elements.helpShortcutSummary.textContent = 'Shortcut state unavailable.';
+      return;
+    }
+    for (const action of hotkeyState.actions) {
+      const row = document.createElement('div');
+      row.className = 'help-shortcut-row';
+      const label = document.createElement('span');
+      label.textContent = action.label;
+      const key = document.createElement('span');
+      key.className = 'help-shortcut-key';
+      key.textContent = formatAccelerator(action.accelerator);
+      row.append(label, key);
+      elements.helpShortcutSummary.appendChild(row);
+    }
+  }
+
   function updateHotkeyState(payload) {
     hotkeyState = payload || null;
     updateHeroHotkeyLabels();
+    renderHelpShortcutSummary();
     if (hotkeyPopoverOpen) renderHotkeyList();
   }
 
@@ -696,7 +722,7 @@
 
   function handleHotkeyCaptureKeydown(event) {
     if (!hotkeyCaptureAction) {
-      if (hotkeyPopoverOpen && event.key === 'Escape') closeHotkeyPopover();
+      if (event.key === 'Escape') closeCapturePopovers();
       return;
     }
     event.preventDefault();
@@ -721,6 +747,7 @@
   }
 
   async function openHotkeyPopover() {
+    if (helpPopoverOpen) closeHelpPopover();
     hotkeyPopoverOpen = true;
     syncHudState();
     elements.hotkeyPopover.classList.remove('hidden');
@@ -746,6 +773,30 @@
   function toggleHotkeyPopover() {
     if (hotkeyPopoverOpen) closeHotkeyPopover();
     else openHotkeyPopover();
+  }
+
+  function openHelpPopover() {
+    if (hotkeyPopoverOpen) closeHotkeyPopover();
+    helpPopoverOpen = true;
+    syncHudState();
+    elements.helpPopover.classList.remove('hidden');
+    renderHelpShortcutSummary();
+  }
+
+  function closeHelpPopover() {
+    helpPopoverOpen = false;
+    syncHudState();
+    elements.helpPopover.classList.add('hidden');
+  }
+
+  function toggleHelpPopover() {
+    if (helpPopoverOpen) closeHelpPopover();
+    else openHelpPopover();
+  }
+
+  function closeCapturePopovers() {
+    if (hotkeyPopoverOpen) closeHotkeyPopover();
+    if (helpPopoverOpen) closeHelpPopover();
   }
 
   function handleApplicationEvent(event) {
@@ -1098,6 +1149,12 @@
   elements.newSnip.addEventListener('click', startNewSnip);
   elements.repeatLast.addEventListener('click', repeatLastCapture);
   elements.hotkeysButton.addEventListener('click', toggleHotkeyPopover);
+  elements.helpButton.addEventListener('click', toggleHelpPopover);
+  elements.closeHelp.addEventListener('click', closeHelpPopover);
+  elements.helpCustomizeShortcuts.addEventListener('click', () => {
+    closeHelpPopover();
+    openHotkeyPopover();
+  });
   elements.closeHotkeys.addEventListener('click', closeHotkeyPopover);
   elements.resetHotkeys.addEventListener('click', async () => {
     try {

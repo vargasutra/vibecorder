@@ -14,6 +14,7 @@ This file is the durable project handoff for future developers and coding agents
 - `dist/` and `build/whisper-models/` are intentionally ignored by Git.
 - Preferred active working copy on the owner's primary machine: `C:\dev\vibecorder`. Do not keep the active development checkout inside Google Drive or another cloud-synced folder; syncing `node_modules/`, `dist/`, and model artifacts caused unnecessary upload traffic and file-locking problems.
 - Current unreleased source state adds video important-moment marking: a floating-control **Mark** button, configurable Ctrl+Shift+M hotkey, pause-aware timestamps in generated video prompts, and timestamp propagation into recovery/agent-bundle metadata. Validate this as source work; it is not part of the published 0.6.1 binaries.
+- Current unreleased source state also adds in-app discoverability help: a title-bar **?** quick-help popover with workflow/default/shortcut guidance, a handoff button into the shortcut editor, and auto-saved labels for video format, snip mode, and snip delay. The expanded HUD is taller and compact select flex sizing is fixed so the full capture-settings form remains visible.
 
 The 0.6.1 source fix was committed as `a29daef` and merged with a remote README edit in `c9f1dca`. This handoff may be committed after those hashes, so use `git log` rather than treating those hashes as the permanent head.
 
@@ -108,6 +109,8 @@ node scripts/start-electron.js --remote-debugging-port=9222 --user-data-dir=C:\d
 ```
 
 Do not close or kill the owner's installed `Vibecorder.exe` merely to run a source validation.
+
+The hotkey CDP harness intentionally uses test-specific `Ctrl+Shift+K` delivery for its real operating-system global-hotkey check because the owner's installed app may already own the default `Ctrl+Shift+S` registration. When launching a packaged executable from an agent shell, unset `ELECTRON_RUN_AS_NODE` first if it is present; otherwise the executable runs as Node.js and rejects Chromium switches such as `--remote-debugging-port`/`--user-data-dir` as bad options.
 
 ## Whisper/dictation release notes
 
