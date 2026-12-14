@@ -9,13 +9,13 @@ const { spawn } = require('child_process');
 const { pathToFileURL } = require('url');
 const { DEFAULT_WHISPER_MODEL, createTranscriptionService, seedBundledWhisperModel } = require('./transcription');
 const { intersectRect, virtualBounds, displaysForRegion, regionEqualsIntersection, cropRectForRegion } = require('./geometry');
-const { inferCaptureExtension, removeRecoveryMetadata, scanRecoverySessions, writeRecoveryMetadata } = require('./recovery');
+const { MAX_IMPORTANT_MARKS, inferCaptureExtension, normalizeImportantMomentsMs, removeRecoveryMetadata, scanRecoverySessions, writeRecoveryMetadata } = require('./recovery');
 const { HOTKEY_DEFINITIONS, defaultHotkeyAssignments, findHotkeyConflict, mergeHotkeyAssignments, normalizeAccelerator } = require('./hotkeys');
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 
-const CONTROL_WIDTH = 318;
+const CONTROL_WIDTH = 340;
 const CONTROL_HEIGHT = 58;
 const HUD_WIDTH = 380;
 const HUD_SIZES = {
@@ -808,6 +808,7 @@ async function createAgentBundle(rawOptions = {}) {
     const videoExtension = path.extname(sourcePath).toLowerCase() === '.webm' ? '.webm' : '.mp4';
     mediaFileName = 'recording' + videoExtension;
     mediaMetadata.durationMs = activeSession.stopResult ? activeSession.stopResult.durationMs || 0 : 0;
+    mediaMetadata.importantMomentsMs = normalizeImportantMomentsMs(activeSession.importantMomentsMs);
     mediaMetadata.region = activeSession.region || null;
     mediaMetadata.warnings = activeSession.stopResult ? activeSession.stopResult.warnings || [] : [];
     mediaMetadata.recovered = Boolean(activeSession.recovered);
@@ -1010,6 +1011,7 @@ async function buildRecoveredSession(candidate) {
     converted: Boolean(captureSource),
     recovered: true,
     mimeType: candidate.mimeType,
+    importantMomentsMs: normalizeImportantMomentsMs(candidate.importantMomentsMs),
     stopResult: {
       durationMs: candidate.durationMs || 0,
       mimeType: candidate.mimeType,
@@ -1224,6 +1226,7 @@ async function performGlobalControlHotkey(action) {
     if (activeSession.state === 'paused') return performControlAction('resume');
     return false;
   }
+  if (action === 'markImportantMoment') return performControlAction('mark');
   if (action === 'stopRecording') return performControlAction('stop');
   if (action === 'cancelSelection') return cancelActiveSelection();
   return false;
@@ -1557,6 +1560,7 @@ function sessionPayload(session) {
     conversionError: session.conversionError || null,
     recovered: Boolean(session.recovered),
     durationMs: session.stopResult ? session.stopResult.durationMs : 0,
+    importantMomentsMs: normalizeImportantMomentsMs(session.importantMomentsMs),
     mimeType: session.stopResult ? session.stopResult.mimeType : null,
     warnings: session.stopResult ? session.stopResult.warnings || [] : [],
     createdAt: session.createdAt.toISOString(),
@@ -1609,6 +1613,7 @@ async function startRecording(region, rawOptions = {}) {
     autoSaved: false,
     autoSaveError: null,
     conversionError: null,
+    importantMomentsMs: [],
   };
   sessionState.fileDescriptor = fs.openSync(sessionState.partPath, 'w');
   activeSession = sessionState;
@@ -1719,13 +1724,45 @@ async function performControlAction(action) {
   if (action === 'pause') {
     const result = await sendRecorderCommand('pause', { sessionId: activeSession.id }, 10000);
     activeSession.state = 'paused';
-    broadcastEvent('recording-progress', { sessionId: activeSession.id, ...result, state: 'paused' });
+    broadcastEvent('recording-progress', {
+      sessionId: activeSession.id,
+      ...result,
+      state: 'paused',
+      markCount: normalizeImportantMomentsMs(activeSession.importantMomentsMs).length,
+    });
     return true;
   }
   if (action === 'resume') {
     const result = await sendRecorderCommand('resume', { sessionId: activeSession.id }, 10000);
     activeSession.state = 'recording';
-    broadcastEvent('recording-progress', { sessionId: activeSession.id, ...result, state: 'recording' });
+    broadcastEvent('recording-progress', {
+      sessionId: activeSession.id,
+      ...result,
+      state: 'recording',
+      markCount: normalizeImportantMomentsMs(activeSession.importantMomentsMs).length,
+    });
+    return true;
+  }
+  if (action === 'mark') {
+    if (!['recording', 'paused'].includes(activeSession.state)) return false;
+    const result = await sendRecorderCommand('mark', { sessionId: activeSession.id }, 10000);
+    const elapsedMs = Math.max(0, Math.round(Number(result.elapsedMs) || 0));
+    if (!Array.isArray(activeSession.importantMomentsMs)) activeSession.importantMomentsMs = [];
+    if (activeSession.importantMomentsMs.length >= MAX_IMPORTANT_MARKS) {
+      throw new Error(`A recording can contain at most ${MAX_IMPORTANT_MARKS} important moments.`);
+    }
+    const previousCount = activeSession.importantMomentsMs.length;
+    activeSession.importantMomentsMs.push(elapsedMs);
+    activeSession.importantMomentsMs = normalizeImportantMomentsMs(activeSession.importantMomentsMs);
+    const added = activeSession.importantMomentsMs.length > previousCount;
+    if (added) await persistRecoveryMetadata(activeSession).catch(() => {});
+    broadcastEvent('recording-marked', {
+      sessionId: activeSession.id,
+      elapsedMs,
+      state: activeSession.state,
+      count: activeSession.importantMomentsMs.length,
+      added,
+    });
     return true;
   }
   if (action === 'stop') {
@@ -1951,7 +1988,11 @@ function registerIpcHandlers() {
       if (activeSession.state === 'recording' || activeSession.state === 'paused') {
         activeSession.state = message.data.state || activeSession.state;
       }
-      broadcastEvent('recording-progress', { sessionId: activeSession.id, ...message.data });
+      broadcastEvent('recording-progress', {
+        sessionId: activeSession.id,
+        ...message.data,
+        markCount: normalizeImportantMomentsMs(activeSession.importantMomentsMs).length,
+      });
     } else if (message.name === 'warning') {
       broadcastEvent('recording-warning', { sessionId: activeSession.id, ...message.data });
     }

@@ -161,6 +161,16 @@
     return minutes ? `${minutes} min ${seconds} sec` : `${seconds} sec`;
   }
 
+  function formatTimestamp(ms) {
+    const totalSeconds = Math.max(0, Math.floor((ms || 0) / 1000));
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    const ss = String(seconds).padStart(2, '0');
+    if (hours) return `${hours}:${String(minutes).padStart(2, '0')}:${ss}`;
+    return `${minutes}:${ss}`;
+  }
+
   function formatBytes(bytes) {
     if (!bytes) return 'size unknown';
     if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -521,12 +531,19 @@
     const extraWebmLine = currentRecording && currentRecording.webmPath && currentRecording.webmPath !== videoPath
       ? `Additional WebM file path: ${currentRecording.webmPath}`
       : null;
+    const importantMomentsMs = currentRecording && Array.isArray(currentRecording.importantMomentsMs)
+      ? currentRecording.importantMomentsMs.filter((value) => Number.isFinite(value) && value >= 0)
+      : [];
+    const importantMomentsLine = importantMomentsMs.length
+      ? `Important moments: ${importantMomentsMs.map((value) => formatTimestamp(value)).join(', ')}`
+      : null;
     return [
       'I recorded a Windows desktop region to provide visual context for this request.',
       '',
       `Saved ${videoFormat} file path: ${videoPath}`,
       ...(extraWebmLine ? [extraWebmLine] : []),
       `Recording duration: ${duration}`,
+      ...(importantMomentsLine ? [importantMomentsLine] : []),
       '',
       `Important attachment note: this text prompt only references the video path. Pasting this text does not upload, transfer, or attach the video by itself. If the agent chat supports file attachments, attach the ${videoFormat} file separately in that chat. If it does not, tell the agent how you are providing the file instead of assuming the paste transferred it.`,
       '',
@@ -739,6 +756,8 @@
       const elapsed = Math.floor((data.elapsedMs || 0) / 1000);
       const state = data.state === 'paused' ? 'Paused' : 'Recording';
       setStatus(`${state} · ${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')} elapsed`, 'busy');
+    } else if (name === 'recording-marked') {
+      if (data.added) setStatus(`Important moment marked at ${formatTimestamp(data.elapsedMs)}.`, 'busy');
     } else if (name === 'recording-stopping') {
       setStatus('Stopping recording and finalizing the video file…', 'busy');
     } else if (name === 'recording-finalizing') {

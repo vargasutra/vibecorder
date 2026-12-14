@@ -30,7 +30,7 @@ This document describes the features currently implemented in Vibecorder.
 - Rectangular snips currently must fit within one physical monitor; the boundary is validated explicitly instead of producing a corrupt image.
 - Windows display-scaling/DPI differences are accounted for when mapping screen coordinates to captured pixels.
 - Selection cancellation with **Esc** or right-click.
-- Configurable global hotkeys for recording, snipping, repeat-last-capture, pause/resume, stop, and selection cancellation.
+- Configurable global hotkeys for recording, snipping, repeat-last-capture, pause/resume, important-moment marking, stop, and selection cancellation.
 - Hotkeys can be captured interactively, cleared individually, reset to defaults, and persisted across restarts. Registration conflicts and duplicate assignments are reported instead of silently failing.
 - Global hotkeys are temporarily suspended while the shortcut editor is open so new combinations can be typed safely. Opening the editor temporarily expands the compact HUD for usable space.
 - Minimum selection-size validation prevents accidental tiny recordings.
@@ -39,7 +39,8 @@ This document describes the features currently implemented in Vibecorder.
 ## Recording controls
 
 - Floating always-available control bar during recording.
-- Pause, resume, and stop controls with elapsed-time/status feedback.
+- Pause, resume, important-moment mark, and stop controls with elapsed-time/status feedback.
+- Important-moment marks use pause-aware recording timestamps, show a running mark count on the control bar, and are included in the generated video prompt as `Important moments: 0:12, 0:38` style references.
 - Draggable control bar.
 - Automatic control-bar placement outside the selected capture rectangle where desktop space allows.
 - Control bar repositioning when display metrics change.
@@ -109,7 +110,7 @@ This document describes the features currently implemented in Vibecorder.
 
 - **Copy video file** writes the finalized MP4 to the Windows file-drop clipboard so it can be pasted into Explorer or compatible chat/file tools.
 - **Agent bundle** creates a timestamped export folder plus a sibling zip archive under `Documents\Vibecorder Agent Bundles`.
-- Bundles include the final capture, generated `prompt.md`, raw `instructions.txt`, metadata JSON, and first/middle/last extracted PNG frames for videos.
+- Bundles include the final capture, generated `prompt.md`, raw `instructions.txt`, metadata JSON with important-moment timestamps where applicable, and first/middle/last extracted PNG frames for videos.
 - Bundle export uses the currently edited prompt/instructions so manual corrections are included.
 - Export folders open in Explorer after creation while the zip remains available for upload-oriented workflows.
 
@@ -153,7 +154,7 @@ This document describes the features currently implemented in Vibecorder.
 - Installer and portable artifacts use distinct filenames.
 - Bundled `ffmpeg` is unpacked from the ASAR archive so the main process can execute it.
 - Smoke tests cover JavaScript syntax, required renderer files, geometry helpers, WAV decoding/resampling, bundled ffmpeg, ONNX Runtime presence, prompt disclaimers, snip UI/IPC wiring, and packaging regression settings.
-- Dependency-free Chrome DevTools Protocol validation scripts can drive real snip and video captures. The snip harness verifies the PNG file, preview, adaptive window sizes, automatic image copy, manual image copy, and prompt copy against the Windows clipboard. The video harness verifies MP4 creation, review-mode sizing, preview readiness, prompt copy, and repeated video capture geometry. A hotkey/repeat harness verifies accelerator validation, duplicate rejection, shortcut editing, real operating-system global-hotkey delivery, cancellation, persistence-facing state, and repeated snip geometry.
+- Dependency-free Chrome DevTools Protocol validation scripts can drive real snip and video captures. The snip harness verifies the PNG file, preview, adaptive window sizes, automatic image copy, manual image copy, and prompt copy against the Windows clipboard. The video harness verifies MP4 creation, control-bar layout, pause/resume behavior, important-moment marks in the final prompt, review-mode sizing, preview readiness, prompt copy, and repeated video capture geometry. A hotkey/repeat harness verifies accelerator validation, duplicate rejection, shortcut editing, real operating-system global-hotkey delivery, cancellation, persistence-facing state, and repeated snip geometry.
 - The crash-recovery CDP harness starts a real recording, force-kills the application process tree, relaunches it, verifies the recovery banner and adaptive recovery window size, performs recovery, validates the recovered MP4 and prompt copy, and verifies confirmation-based discard behavior.
 - The dictation CDP harness verifies bundled quantized-model seeding, main-process Whisper transcription through the preload IPC bridge, and preserved WAV output in an isolated application-data directory.
 - Windows packaging currently skips electron-builder's ASAR-integrity resource embedding because that step produced a packaged executable whose renderer crashed during validation.

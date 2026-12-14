@@ -30,6 +30,13 @@ const HOTKEY_DEFINITIONS = [
     target: 'control',
   },
   {
+    action: 'markImportantMoment',
+    label: 'Mark important moment',
+    description: 'Add the current recording timestamp to the prompt',
+    defaultAccelerator: 'CommandOrControl+Shift+M',
+    target: 'control',
+  },
+  {
     action: 'stopRecording',
     label: 'Stop recording',
     description: 'Finish the active recording',

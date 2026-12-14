@@ -31,13 +31,13 @@ The **Agent bundle** action creates a timestamped export folder and sibling zip 
 
 This supports chats that accept archives or images but not video, and makes visual evidence portable across agent tools.
 
-### 4. Repeat last region
+### 4. Repeat last region — implemented
 
 Add a **Repeat last recording area** option.
 
 This should reuse the most recent successful screen rectangle so the user does not need to redraw the same selection after a failed or incomplete take.
 
-### 5. Global hotkeys
+### 5. Global hotkeys — implemented
 
 Add configurable keyboard shortcuts for common actions:
 
@@ -61,15 +61,17 @@ MP4 should remain the default because it is broadly compatible, but WebM may wor
 
 ## High value
 
-### 7. Mark important moments during recording
+### 7. Mark important moments during recording — implemented
 
-Add a button or hotkey that marks the current timestamp while recording.
+The floating recording controls include a **Mark** button, and the configurable global shortcut defaults to Ctrl+Shift+M. Marks use the recorder's pause-aware elapsed timestamp rather than wall-clock time, so paused periods do not shift the references.
 
-The generated prompt should include the marked moments, for example:
+The generated prompt includes the marked moments, for example:
 
 ```text
 Important moments: 0:12, 0:38, 1:04
 ```
+
+The control bar shows the running mark count, and video agent-bundle metadata includes the raw millisecond timestamps. Marks are also written into best-effort recovery metadata so a crash does not inherently discard them.
 
 This helps an AI agent focus on the most important parts of a longer video.
 
@@ -186,10 +188,10 @@ Automatic deletion should never happen without a clear setting or confirmation.
 The most useful first batch would be:
 
 1. ~~Crash recovery on next launch~~ — implemented in v0.4.0
-2. Copy video file button
-3. Agent-ready bundle export
-4. Repeat last region
-5. Global hotkeys
-6. Optional WebM export
+2. ~~Copy video file button~~ — implemented
+3. ~~Agent-ready bundle export~~ — implemented
+4. ~~Repeat last region~~ — implemented
+5. ~~Global hotkeys~~ — implemented
+6. ~~Optional WebM export~~ — implemented
 
 The remaining features most directly support the core purpose of Vibecorder: quickly showing an AI coding agent exactly what happened and what the user wants changed.

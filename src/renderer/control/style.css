@@ -42,6 +42,8 @@ button {
 }
 #pause { background: #2563eb; }
 #pause:hover { background: #1d4ed8; }
+#mark { background: #b45309; }
+#mark:hover { background: #92400e; }
 #stop { background: #dc2626; }
 #stop:hover { background: #b91c1c; }
 button:disabled { opacity: 0.5; cursor: default; }

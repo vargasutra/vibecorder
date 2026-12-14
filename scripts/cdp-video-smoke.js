@@ -100,9 +100,41 @@ async function main() {
 
     await waitFor('control window readiness', async () => evaluate(
       controlConnection,
-      `document.readyState === 'complete' && !!document.getElementById('stop')`,
+      `document.readyState === 'complete' && !!document.getElementById('stop') && !!document.getElementById('mark')`,
     ));
-    await delay(1700);
+    const controlLayout = await evaluate(controlConnection, `({
+      innerWidth: window.innerWidth,
+      barScrollWidth: document.getElementById('bar').scrollWidth,
+      markRight: document.getElementById('mark').getBoundingClientRect().right,
+      stopRight: document.getElementById('stop').getBoundingClientRect().right,
+    })`);
+    if (controlLayout.barScrollWidth > controlLayout.innerWidth || controlLayout.markRight > controlLayout.innerWidth || controlLayout.stopRight > controlLayout.innerWidth) {
+      throw new Error(`Recording controls overflow their window: ${JSON.stringify(controlLayout)}`);
+    }
+    await delay(800);
+    await evaluate(controlConnection, `document.getElementById('mark').click(); true`);
+    await waitFor('first important mark', async () => evaluate(
+      controlConnection,
+      `document.getElementById('state').textContent.includes('1 mark')`,
+    ), 4000, 100);
+    await evaluate(controlConnection, `document.getElementById('pause').click(); true`);
+    await waitFor('paused control state', async () => evaluate(
+      controlConnection,
+      `document.getElementById('pause').textContent === 'Resume'`,
+    ), 4000, 100);
+    await delay(700);
+    await evaluate(controlConnection, `document.getElementById('pause').click(); true`);
+    await waitFor('resumed control state', async () => evaluate(
+      controlConnection,
+      `document.getElementById('pause').textContent === 'Pause'`,
+    ), 4000, 100);
+    await delay(1100);
+    await evaluate(controlConnection, `document.getElementById('mark').click(); true`);
+    await waitFor('second important mark', async () => evaluate(
+      controlConnection,
+      `document.getElementById('state').textContent.includes('2 marks')`,
+    ), 4000, 100);
+    await delay(500);
     await evaluate(controlConnection, `document.getElementById('stop').click(); true`);
 
     const domState = await waitFor('video review UI', async () => {
@@ -128,6 +160,12 @@ async function main() {
     if (videoBytes <= 0) throw new Error(`Video file is empty: ${domState.path}`);
     if (!domState.prompt.includes('Windows desktop region') || !domState.prompt.includes(domState.path)) {
       throw new Error('The copied prompt text does not correctly reference the video.');
+    }
+    const importantMomentLine = domState.prompt.split('\n').find((line) => line.startsWith('Important moments: '));
+    if (!importantMomentLine) throw new Error('The video prompt does not include the marked important moments.');
+    const importantMoments = importantMomentLine.slice('Important moments: '.length).split(',').map((value) => value.trim()).filter(Boolean);
+    if (importantMoments.length !== 2 || importantMoments.some((value) => !/^\d+:\d{2}(?::\d{2})?$/.test(value))) {
+      throw new Error(`Expected two timestamp-formatted important moments, received: ${importantMomentLine}`);
     }
     if (domState.saveDisabled || domState.folderDisabled || domState.copyPromptDisabled) {
       throw new Error('One or more video review actions remained disabled.');
@@ -187,6 +225,8 @@ async function main() {
       readyState: domState.readyState,
       windowSize: { width: domState.innerWidth, height: domState.innerHeight },
       copyPrompt: true,
+      controlLayout,
+      importantMoments,
       display: {
         id: overlayChoice.config.display.id,
         bounds: overlayChoice.config.display.bounds,

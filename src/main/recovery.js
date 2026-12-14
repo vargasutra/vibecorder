@@ -6,7 +6,20 @@ const path = require('path');
 
 const RECOVERY_VERSION = 1;
 const RECOVERY_FILE_NAME = 'recovery.json';
+const MAX_IMPORTANT_MARKS = 200;
 const TERMINAL_STATES = new Set(['completed', 'discarded']);
+
+function normalizeImportantMomentsMs(value) {
+  if (!Array.isArray(value)) return [];
+  const normalized = [];
+  for (const entry of value) {
+    if (typeof entry !== 'number' || !Number.isFinite(entry) || entry < 0) continue;
+    const elapsedMs = Math.round(entry);
+    if (!normalized.includes(elapsedMs)) normalized.push(elapsedMs);
+  }
+  normalized.sort((a, b) => a - b);
+  return normalized.slice(0, MAX_IMPORTANT_MARKS);
+}
 
 function recoveryFilePath(directory) {
   return path.join(directory, RECOVERY_FILE_NAME);
@@ -39,6 +52,7 @@ function metadataForSession(session) {
     mimeType: session.mimeType || (session.stopResult && session.stopResult.mimeType) || null,
     bytesWritten: session.bytesWritten || 0,
     durationMs: session.stopResult && session.stopResult.durationMs ? session.stopResult.durationMs : 0,
+    importantMomentsMs: normalizeImportantMomentsMs(session.importantMomentsMs),
     region: session.region || null,
     options: session.options || {},
   };
@@ -105,6 +119,7 @@ async function inspectRecoveryDirectory(directory, metadata) {
     captureExtension: metadata.captureExtension || null,
     bytesWritten: metadata.bytesWritten || 0,
     durationMs: metadata.durationMs || 0,
+    importantMomentsMs: normalizeImportantMomentsMs(metadata.importantMomentsMs),
     region: metadata.region || null,
     options: metadata.options || {},
     partPath,
@@ -162,10 +177,12 @@ async function inferCaptureExtension(filePath) {
 }
 
 module.exports = {
+  MAX_IMPORTANT_MARKS,
   RECOVERY_FILE_NAME,
   RECOVERY_VERSION,
   inferCaptureExtension,
   metadataForSession,
+  normalizeImportantMomentsMs,
   readRecoveryMetadata,
   removeRecoveryMetadata,
   scanRecoverySessions,

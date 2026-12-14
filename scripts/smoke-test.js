@@ -7,7 +7,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { BUNDLED_WHISPER_FILES, decodeWavToMono16k, seedBundledWhisperModel, TARGET_SAMPLE_RATE } = require('../src/main/transcription');
 const { intersectRect, displaysForRegion, virtualBounds, cropRectForRegion, regionEqualsIntersection } = require('../src/main/geometry');
-const { removeRecoveryMetadata, scanRecoverySessions, writeRecoveryMetadata } = require('../src/main/recovery');
+const { normalizeImportantMomentsMs, removeRecoveryMetadata, scanRecoverySessions, writeRecoveryMetadata } = require('../src/main/recovery');
 const { defaultHotkeyAssignments, findHotkeyConflict, mergeHotkeyAssignments, normalizeAccelerator } = require('../src/main/hotkeys');
 
 const root = path.join(__dirname, '..');
@@ -96,7 +96,9 @@ const hotkeyDefaults = defaultHotkeyAssignments();
 assert.strictEqual(hotkeyDefaults.newRecording, 'CommandOrControl+Shift+R');
 assert.strictEqual(hotkeyDefaults.newSnip, 'CommandOrControl+Shift+S');
 assert.strictEqual(hotkeyDefaults.repeatLastCapture, 'CommandOrControl+Shift+X');
+assert.strictEqual(hotkeyDefaults.markImportantMoment, 'CommandOrControl+Shift+M');
 assert.strictEqual(hotkeyDefaults.cancelSelection, '', 'cancel selection should be available but unassigned by default because overlays already support Esc');
+assert.deepStrictEqual(normalizeImportantMomentsMs([4200, -1, 1200.4, 1200, Number.NaN, 3800]), [1200, 3800, 4200], 'important-moment timestamps must be normalized and sorted');
 const mergedHotkeys = mergeHotkeyAssignments({ newSnip: 'ctrl+alt+j', repeatLastCapture: 'not valid' });
 assert.strictEqual(mergedHotkeys.newSnip, 'CommandOrControl+Alt+J');
 assert.strictEqual(mergedHotkeys.repeatLastCapture, hotkeyDefaults.repeatLastCapture, 'invalid persisted assignments must fall back to defaults');
@@ -153,6 +155,7 @@ assert.ok(mainRenderer.includes('setHotkeysSuspended'), 'renderer must suspend g
 assert.ok(mainRenderer.includes('snipCaptureOptions') && mainRenderer.includes('vibecorder.snipMode'), 'renderer snip mode/delay persistence is missing');
 assert.ok(mainRenderer.includes('outputFormat') && mainRenderer.includes('vibecorder.outputFormat'), 'renderer output format persistence is missing');
 assert.ok(mainRenderer.includes('dictation-progress') && mainRenderer.includes('transcriptionInProgress'), 'renderer dictation progress state handling is missing');
+assert.ok(mainRenderer.includes('Important moments:') && mainRenderer.includes('importantMomentsMs'), 'renderer important-moment prompt generation is missing');
 
 const mainHtml = fs.readFileSync(path.join(root, 'src/renderer/main/index.html'), 'utf8');
 assert.ok(mainHtml.includes('id="new-snip"'), 'main UI is missing the New snip button');
@@ -173,6 +176,11 @@ assert.ok(mainHtml.includes('id="snip-mode-select"') && mainHtml.includes('id="s
 assert.ok(mainHtml.includes('id="output-format-select"') && mainHtml.includes('value="both"'), 'main UI is missing video output format controls');
 const mainIds = [...mainHtml.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
 assert.strictEqual(new Set(mainIds).size, mainIds.length, 'main UI contains duplicate element IDs');
+
+const controlHtml = fs.readFileSync(path.join(root, 'src/renderer/control/index.html'), 'utf8');
+assert.ok(controlHtml.includes('id="mark"'), 'recording controls are missing the important-moment mark button');
+const controlRenderer = fs.readFileSync(path.join(root, 'src/renderer/control/control.js'), 'utf8');
+assert.ok(controlRenderer.includes("action('mark')") && controlRenderer.includes('recording-marked'), 'recording controls do not handle important-moment marking');
 
 const mainProcess = fs.readFileSync(path.join(root, 'src/main/main.js'), 'utf8');
 assert.ok(mainProcess.includes("ipcMain.handle('ui:new-snip'"), 'main process snip capture IPC is missing');
@@ -207,6 +215,7 @@ assert.ok(mainProcess.includes('globalShortcut.register'), 'main process must re
 assert.ok(mainProcess.includes("ipcMain.handle('ui:repeat-last-capture'"), 'main process repeat capture IPC is missing');
 assert.ok(mainProcess.includes("ipcMain.handle('hotkeys:set'"), 'main process hotkey configuration IPC is missing');
 assert.ok(mainProcess.includes('performGlobalControlHotkey'), 'main process recording-control hotkey actions are missing');
+assert.ok(mainProcess.includes("performControlAction('mark')") && mainProcess.includes('importantMomentsMs') && mainProcess.includes("broadcastEvent('recording-marked'"), 'main process important-moment recording flow is missing');
 assert.ok(mainProcess.includes("ipcMain.handle('editor:open'") && mainProcess.includes('finishAnnotatedSnip'), 'main process snip annotation editor IPC is missing');
 assert.ok(mainProcess.includes("ipcMain.handle('video:copy-file'") && mainProcess.includes('copyFilePathsToClipboard'), 'main process video file clipboard IPC is missing');
 assert.ok(mainProcess.includes('createAgentBundle') && mainProcess.includes('extractVideoFramesForBundle') && mainProcess.includes('Compress-Archive'), 'main process agent-ready bundle export is missing');
@@ -222,6 +231,7 @@ assert.ok(
     && recorderRenderer.indexOf('video/webm;codecs=vp9,opus') < recorderRenderer.indexOf('video/mp4'),
   'capture must prefer streamable WebM so interrupted recordings can be recovered before final MP4 conversion',
 );
+assert.ok(recorderRenderer.includes('markRecording') && recorderRenderer.includes("message.command === 'mark'"), 'recorder pause-aware important-moment command is missing');
 
 const preloadMain = fs.readFileSync(path.join(root, 'src/main/preload-main.js'), 'utf8');
 assert.ok(preloadMain.includes('startNewSnip'), 'main preload does not expose snip capture');
@@ -267,6 +277,7 @@ async function verifyRecoveryMetadataLifecycle() {
       captureExtension: '.webm',
       mimeType: 'video/webm;codecs=vp9,opus',
       bytesWritten: 2048,
+      importantMomentsMs: [5200, 1300, 5200],
       region: { x: 1, y: 2, width: 300, height: 200 },
       options: { microphone: false, systemAudio: false, micDeviceId: '', fps: 20 },
     };
@@ -277,6 +288,7 @@ async function verifyRecoveryMetadataLifecycle() {
     assert.strictEqual(candidates[0].sessionId, 'test-session');
     assert.strictEqual(candidates[0].partBytes, 2048);
     assert.strictEqual(candidates[0].captureExtension, '.webm');
+    assert.deepStrictEqual(candidates[0].importantMomentsMs, [1300, 5200], 'recovery metadata must preserve normalized important-moment timestamps');
     assert.strictEqual(candidates[0].hasRecoverableData, true);
 
     await removeRecoveryMetadata(directory);

@@ -143,9 +143,9 @@ async function main() {
 
     const initialHotkeys = await hotkeyState(mainConnection);
     originalAssignments = Object.fromEntries(initialHotkeys.actions.map((action) => [action.action, action.accelerator]));
-    if (initialHotkeys.actions.length !== 6) throw new Error(`Expected 6 configurable hotkey actions, found ${initialHotkeys.actions.length}`);
+    if (initialHotkeys.actions.length !== 7) throw new Error(`Expected 7 configurable hotkey actions, found ${initialHotkeys.actions.length}`);
     const defaults = Object.fromEntries(initialHotkeys.actions.map((action) => [action.action, action.defaultAccelerator]));
-    if (defaults.newRecording !== 'CommandOrControl+Shift+R' || defaults.newSnip !== 'CommandOrControl+Shift+S' || defaults.repeatLastCapture !== 'CommandOrControl+Shift+X') {
+    if (defaults.newRecording !== 'CommandOrControl+Shift+R' || defaults.newSnip !== 'CommandOrControl+Shift+S' || defaults.repeatLastCapture !== 'CommandOrControl+Shift+X' || defaults.markImportantMoment !== 'CommandOrControl+Shift+M') {
       throw new Error(`Unexpected capture hotkey defaults: ${JSON.stringify(defaults)}`);
     }
     if (new Set(initialHotkeys.actions.map((action) => action.accelerator).filter(Boolean)).size !== initialHotkeys.actions.filter((action) => action.accelerator).length) {

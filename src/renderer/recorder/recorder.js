@@ -309,6 +309,11 @@
     return { elapsedMs: elapsedMs(active), state: 'recording' };
   }
 
+  function markRecording(payload) {
+    if (!active || active.sessionId !== payload.sessionId) throw new Error('No matching recording is active.');
+    return { elapsedMs: elapsedMs(active), state: active.pausedAt ? 'paused' : 'recording' };
+  }
+
   async function stopRecording(payload) {
     if (!active || active.sessionId !== payload.sessionId) throw new Error('No matching recording is active.');
     const state = active;
@@ -343,6 +348,7 @@
       if (message.command === 'start') result = await startRecording(message.payload);
       else if (message.command === 'pause') result = pauseRecording(message.payload);
       else if (message.command === 'resume') result = resumeRecording(message.payload);
+      else if (message.command === 'mark') result = markRecording(message.payload);
       else if (message.command === 'stop') result = await stopRecording(message.payload);
       else throw new Error(`Unknown recorder command: ${message.command}`);
       bridge.sendResponse(message.id, { ok: true, result });
