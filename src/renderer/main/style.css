@@ -904,6 +904,26 @@ body.mode-snip .prompt-card:not(.hidden) { display: flex; }
   line-height: 1.3;
 }
 
+.dictation-meter {
+  position: relative;
+  flex: 0 0 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #15803d 0%, #22c55e 45%, #eab308 78%, #ef4444 100%);
+  overflow: hidden;
+}
+.dictation-meter.hidden { display: none; }
+
+.dictation-meter-fill {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  background: rgba(9,11,17,.93);
+  transition: width 80ms linear;
+}
+
 .prompt-textarea {
   width: 100%;
   flex: 1 1 auto;

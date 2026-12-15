@@ -160,6 +160,7 @@ assert.ok(mainRenderer.includes('helpPopoverOpen') && mainRenderer.includes('ren
 assert.ok(mainRenderer.includes('helpCustomizeShortcuts') && mainRenderer.includes('closeCapturePopovers'), 'renderer quick-help/hotkey popover coordination is missing');
 assert.ok(mainRenderer.includes('syncMicMonitor') && mainRenderer.includes('micMonitorWanted'), 'renderer microphone level-monitor lifecycle is missing');
 assert.ok(mainRenderer.includes('getFloatTimeDomainData') && mainRenderer.includes('createAnalyser'), 'renderer microphone level metering is missing');
+assert.ok(mainRenderer.includes('dictationMeterFill') && mainRenderer.includes('smoothedLevel'), 'renderer dictation level metering is missing');
 
 const mainHtml = fs.readFileSync(path.join(root, 'src/renderer/main/index.html'), 'utf8');
 assert.ok(mainHtml.includes('id="new-snip"'), 'main UI is missing the New snip button');
@@ -183,6 +184,7 @@ assert.ok(mainHtml.includes('id="help-customize-shortcuts"') && mainHtml.include
 assert.ok(mainHtml.includes('Choose WebM once in Capture settings'), 'quick help does not explain how to make WebM the default video format');
 assert.ok((mainHtml.match(/class="persisted-chip"/g) || []).length === 3, 'persisted capture defaults are not clearly labeled');
 assert.ok(mainHtml.includes('id="mic-meter-row"') && mainHtml.includes('id="mic-meter-fill"') && mainHtml.includes('id="mic-meter-status"'), 'main UI is missing the microphone level meter');
+assert.ok(mainHtml.includes('id="dictation-meter"') && mainHtml.includes('id="dictation-meter-fill"'), 'main UI is missing the live dictation level meter');
 const mainIds = [...mainHtml.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
 assert.strictEqual(new Set(mainIds).size, mainIds.length, 'main UI contains duplicate element IDs');
 

@@ -58,6 +58,7 @@ This document describes the features currently implemented in Vibecorder.
 - Microphone and system-audio sources are mixed into one recording audio track when both are enabled.
 - Live microphone level meter in capture settings whenever microphone recording is enabled, using the same audio processing constraints as the real recording so users can confirm narration input before starting.
 - Live microphone level strip in the floating recording controls, driven by the actual capture pipeline, so silent or failed microphone input is visible mid-recording.
+- Live input level strip in the prompt card while dictation is listening, computed directly from the captured dictation audio, so users can confirm their voice is being captured before stopping.
 - Meter levels are decibel-scaled with attack/decay smoothing; the pre-recording monitor stops automatically when recording starts.
 - Audio failures are non-fatal: video recording continues and the user is shown a warning after capture.
 

@@ -82,6 +82,7 @@ A small live input-level meter is available before and during recording:
 - Capture settings includes a thin mic level bar beneath the microphone controls whenever microphone recording is enabled, using the same audio processing constraints as the real recording.
 - The meter uses decibel-scaled levels with attack/decay smoothing so normal speech is easy to distinguish from silence.
 - While recording, the floating control bar shows a slim live level strip driven by the actual capture pipeline, so silent or failed microphone input is visible mid-recording.
+- While dictating a prompt, the prompt card shows a live level strip computed from the captured dictation audio itself.
 - The monitor stream only runs while capture settings is expanded and microphone recording is enabled; it stops automatically when a recording starts.
 
 This helps the user confirm that the selected microphone is working before they waste time recording silent narration.

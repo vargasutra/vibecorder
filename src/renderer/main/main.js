@@ -68,6 +68,8 @@
     dictateLabel: document.getElementById('dictate-label'),
     retryTranscription: document.getElementById('retry-transcription'),
     dictationStatus: document.getElementById('dictation-status'),
+    dictationMeter: document.getElementById('dictation-meter'),
+    dictationMeterFill: document.getElementById('dictation-meter-fill'),
     instructions: document.getElementById('instructions'),
     promptPreview: document.getElementById('prompt-preview'),
     copyPrompt: document.getElementById('copy-prompt'),
@@ -1121,8 +1123,17 @@
       silentGain.gain.value = 0;
       const chunks = [];
 
+      let smoothedLevel = 0;
       processor.onaudioprocess = (event) => {
-        chunks.push(new Float32Array(event.inputBuffer.getChannelData(0)));
+        const samples = event.inputBuffer.getChannelData(0);
+        chunks.push(new Float32Array(samples));
+        let sumSquares = 0;
+        for (let index = 0; index < samples.length; index += 1) sumSquares += samples[index] * samples[index];
+        const rms = Math.sqrt(sumSquares / samples.length);
+        const level = rms > 0 ? Math.min(1, Math.max(0, (20 * Math.log10(rms) + 60) / 60)) : 0;
+        smoothedLevel = Math.max(level, smoothedLevel * 0.72);
+        elements.dictationMeterFill.style.width = `${Math.round((1 - smoothedLevel) * 1000) / 10}%`;
+        elements.dictationMeterFill.dataset.level = String(Math.round(smoothedLevel * 1000) / 1000);
       };
       source.connect(processor);
       processor.connect(silentGain);
@@ -1140,8 +1151,12 @@
       };
       elements.dictateLabel.textContent = 'Stop';
       elements.dictate.classList.add('recording');
+      elements.dictationMeterFill.style.width = '100%';
+      elements.dictationMeterFill.dataset.level = '';
+      elements.dictationMeter.classList.remove('hidden');
       setDictationStatus('Listening… click Stop when finished.');
     } catch (error) {
+      elements.dictationMeter.classList.add('hidden');
       setDictationStatus(`Could not start dictation: ${errorText(error)}. Your existing text was not changed.`, true);
     }
   }
@@ -1153,6 +1168,7 @@
     elements.dictate.disabled = true;
     elements.dictateLabel.textContent = 'Dictate';
     elements.dictate.classList.remove('recording');
+    elements.dictationMeter.classList.add('hidden');
     setDictationStatus('Processing dictation audio…');
 
     try {
