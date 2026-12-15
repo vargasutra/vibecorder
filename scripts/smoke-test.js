@@ -173,7 +173,7 @@ const mainHtml = fs.readFileSync(path.join(root, 'src/renderer/main/index.html')
 assert.ok(mainHtml.includes('id="new-snip"'), 'main UI is missing the New snip button');
 assert.ok(mainHtml.includes('id="snip-preview"'), 'main UI is missing the snip preview');
 assert.ok(mainHtml.includes('value="webm" selected'), 'WebM must be the default video format in capture settings');
-assert.ok(mainHtml.includes('Copy dictation') && mainHtml.includes('Zip bundle'), 'dynamic handoff buttons are missing from the review UI');
+assert.ok(mainHtml.includes('Copy dictation') && mainHtml.includes('Copy Agent Prompt'), 'handoff buttons are missing from the review UI');
 assert.ok(mainHtml.includes('id="toggle-capture-settings"'), 'main UI is missing expandable capture settings');
 assert.ok(mainHtml.includes('id="review-new-video"') && mainHtml.includes('id="review-new-snip"'), 'review mode must keep video and snip capture actions available');
 assert.ok(mainHtml.includes('id="window-minimize"') && mainHtml.includes('id="window-close"'), 'frameless HUD window controls are missing');
@@ -185,7 +185,6 @@ assert.ok(mainHtml.includes('id="hotkey-popover"'), 'main UI is missing the hotk
 assert.ok(mainHtml.includes('id="reset-hotkeys"'), 'main UI is missing hotkey reset controls');
 assert.ok(mainHtml.includes('id="annotate-snip"'), 'main UI is missing the snip annotation editor button');
 assert.ok(mainHtml.includes('id="copy-video-file"'), 'main UI is missing the copy-video-file action');
-assert.ok(mainHtml.includes('id="agent-bundle"'), 'main UI is missing the agent-bundle export action');
 assert.ok(mainHtml.includes('id="snip-mode-select"') && mainHtml.includes('id="snip-delay-select"'), 'main UI is missing snip mode and delay controls');
 assert.ok(mainHtml.includes('id="output-format-select"') && mainHtml.includes('value="both"'), 'main UI is missing video output format controls');
 assert.ok(mainHtml.includes('id="help-button"') && mainHtml.includes('id="help-popover"'), 'main UI is missing the quick-help affordance');
@@ -214,6 +213,7 @@ assert.ok(controlRenderer.includes('updateMicMeter') && controlRenderer.includes
 const mainProcess = fs.readFileSync(path.join(root, 'src/main/main.js'), 'utf8');
 assert.ok(mainRenderer.includes('buildBundlePromptText') && mainRenderer.includes('included in this bundle as'), 'bundle prompt.md must reference the bundled files rather than local paths');
 assert.ok(mainRenderer.includes('no zip needed'), 'snip zip bundle must fall back to image copy when there are no instructions');
+assert.ok(mainRenderer.includes('copyCloudHandoff') && mainRenderer.includes('createAndCopyZipBundle'), 'cloud-mode Copy Agent Prompt must perform the zip/image handoff directly');
 assert.ok(mainRenderer.includes('flashButtonCopied'), 'copy buttons must flash Copied feedback');
 assert.ok(mainProcess.includes("ipcMain.handle('file:copy-path'"), 'main process file-copy IPC for zip clipboard handoff is missing');
 assert.ok(mainProcess.includes("? value : 'webm'"), 'main process capture default must fall back to WebM output');

@@ -28,7 +28,7 @@ async function main() {
   try {
     await mainConnection.send('Page.enable').catch(() => {});
     await mainConnection.send('Page.bringToFront').catch(() => {});
-    await evaluate(mainConnection, `window.localStorage.removeItem('vibecorder.settingsOpen'); true`);
+    await evaluate(mainConnection, `window.localStorage.removeItem('vibecorder.settingsOpen'); window.localStorage.removeItem('vibecorder.handoffMode'); true`);
     await mainConnection.send('Page.reload', { ignoreCache: true }).catch(() => {});
     await waitFor('main window readiness', async () => evaluate(
       mainConnection,
@@ -263,14 +263,15 @@ async function main() {
     })`);
 
     const handoffButtons = await evaluate(mainConnection, `({
-      zipEnabled: !document.getElementById('agent-bundle').disabled,
+      promptEnabled: !document.getElementById('copy-prompt').disabled,
       dictationEnabled: !document.getElementById('copy-dictation').disabled,
     })`);
-    if (!handoffButtons.zipEnabled || !handoffButtons.dictationEnabled) {
+    if (!handoffButtons.promptEnabled || !handoffButtons.dictationEnabled) {
       throw new Error(`Video handoff buttons are wrong: ${JSON.stringify(handoffButtons)}`);
     }
-    await evaluate(mainConnection, `document.getElementById('agent-bundle').click(); true`);
-    const bundleStatus = await waitFor('zip bundle clipboard copy', () => {
+    await evaluate(mainConnection, `document.getElementById('handoff-cloud').click(); true`);
+    await evaluate(mainConnection, `document.getElementById('copy-prompt').click(); true`);
+    const bundleStatus = await waitFor('cloud copy-prompt zip clipboard copy', () => {
       const text = runPowerShell('Add-Type -AssemblyName System.Windows.Forms; $files = [System.Windows.Forms.Clipboard]::GetFileDropList(); if ($files -and $files.Count -gt 0) { $files[0] } else { \"\" }');
       return text.toLowerCase().endsWith('.zip') && fs.existsSync(text.trim()) ? text.trim() : null;
     }, 25000, 300);
@@ -284,6 +285,7 @@ async function main() {
     }
     try { fs.unlinkSync(bundleStatus); } catch (_error) {}
     try { fs.rmSync(bundleStatus.replace(/\.zip$/, ''), { recursive: true, force: true }); } catch (_error) {}
+    await evaluate(mainConnection, `document.getElementById('handoff-local').click(); true`);
 
     const repeatState = await evaluate(mainConnection, 'window.vibecorder.getRepeatState()');
     if (!repeatState.available || repeatState.type !== 'video') {

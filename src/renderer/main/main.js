@@ -73,7 +73,6 @@
     instructions: document.getElementById('instructions'),
     promptPreview: document.getElementById('prompt-preview'),
     copyPrompt: document.getElementById('copy-prompt'),
-    agentBundle: document.getElementById('agent-bundle'),
     copyDictation: document.getElementById('copy-dictation'),
     handoffLocal: document.getElementById('handoff-local'),
     handoffCloud: document.getElementById('handoff-cloud'),
@@ -601,7 +600,6 @@
     const hasVideo = currentEvidenceType === 'video' && currentRecording && currentRecording.videoPath;
     const hasSnip = currentEvidenceType === 'snip' && currentSnip && currentSnip.imagePath;
     elements.copyPrompt.disabled = !(hasVideo || hasSnip);
-    elements.agentBundle.disabled = !(hasVideo || hasSnip);
     elements.copyDictation.disabled = !(hasVideo || hasSnip);
   }
 
@@ -1369,47 +1367,6 @@
     }
   }
 
-  async function createAgentBundle() {
-    updatePromptPreview();
-    if (currentEvidenceType === 'snip' && !elements.instructions.value.trim()) {
-      try {
-        await api.copySnipImage();
-        flashButtonCopied(elements.agentBundle, 'Image copied');
-        setStatus('No instructions, so no zip needed — the PNG was copied instead. Paste it directly into the chat.', 'ok');
-      } catch (error) {
-        setStatus(`Copy failed: ${errorText(error)}`, 'error');
-      }
-      return;
-    }
-    elements.agentBundle.disabled = true;
-    setStatus('Creating an agent-ready bundle…', 'busy');
-    try {
-      const result = await api.createAgentBundle({
-        type: currentEvidenceType,
-        prompt: buildBundlePromptText(elements.instructions.value.trim() || '(No instructions have been written yet.)'),
-        instructions: elements.instructions.value,
-      });
-      const frames = result.frameCount ? ' with ' + result.frameCount + ' extracted frame(s)' : '';
-      if (result.zipPath) {
-        let zipCopied = false;
-        try {
-          await api.copyFilePath(result.zipPath);
-          zipCopied = true;
-        } catch (_copyError) {}
-        if (zipCopied) flashButtonCopied(elements.agentBundle, 'Zip copied!');
-        setStatus(zipCopied
-          ? 'Zip bundle created' + frames + ' and copied to the clipboard. Paste it into your chat or Explorer.'
-          : 'Zip bundle created' + frames + ' in Documents\\Vibecorder Agent Bundles, but copying it to the clipboard failed.', zipCopied ? 'ok' : 'error');
-      } else {
-        setStatus('Agent bundle created' + frames + ' in Documents\\Vibecorder Agent Bundles. Zip creation failed, but the folder is available.', 'error');
-      }
-    } catch (error) {
-      setStatus('Could not create the agent bundle: ' + errorText(error), 'error');
-    } finally {
-      updateCopyPromptState();
-    }
-  }
-
   function flashButtonCopied(button, flashText) {
     const label = button.querySelector('.copy-prompt-label') || button;
     const original = label.textContent;
@@ -1424,17 +1381,65 @@
 
   async function copyPrompt() {
     updatePromptPreview();
+    if (handoffMode === 'cloud') {
+      await copyCloudHandoff(elements.copyPrompt);
+      return;
+    }
     try {
       await api.copyPrompt(elements.promptPreview.value);
       flashButtonCopied(elements.copyPrompt);
-      if (handoffMode === 'local') {
-        setStatus('Prompt copied. Paste it into your agent — it reads the capture from the referenced path itself.', 'ok');
-      } else {
-        setStatus('Prompt text copied. For a complete one-file handoff, use Zip bundle and paste the zip into the chat instead.', 'ok');
-      }
+      setStatus('Prompt copied. Paste it into your agent — it reads the capture from the referenced path itself.', 'ok');
     } catch (error) {
       setStatus(`Copy failed: ${errorText(error)}`, 'error');
     }
+  }
+
+  async function copySnipImageDirectly(flashButton) {
+    try {
+      await api.copySnipImage();
+      flashButtonCopied(flashButton, 'Image copied');
+      setStatus('No instructions, so no zip needed — the PNG was copied instead. Paste it directly into the chat.', 'ok');
+    } catch (error) {
+      setStatus(`Copy failed: ${errorText(error)}`, 'error');
+    }
+  }
+
+  async function createAndCopyZipBundle(flashButton) {
+    flashButton.disabled = true;
+    setStatus('Creating an agent-ready bundle…', 'busy');
+    try {
+      const result = await api.createAgentBundle({
+        type: currentEvidenceType,
+        prompt: buildBundlePromptText(elements.instructions.value.trim() || '(No instructions have been written yet.)'),
+        instructions: elements.instructions.value,
+      });
+      const frames = result.frameCount ? ' with ' + result.frameCount + ' extracted frame(s)' : '';
+      if (result.zipPath) {
+        let zipCopied = false;
+        try {
+          await api.copyFilePath(result.zipPath);
+          zipCopied = true;
+        } catch (_copyError) {}
+        if (zipCopied) flashButtonCopied(flashButton, 'Zip copied!');
+        setStatus(zipCopied
+          ? 'Zip bundle created' + frames + ' and copied to the clipboard. Paste it into your chat or Explorer.'
+          : 'Zip bundle created' + frames + ' in Documents\\Vibecorder Agent Bundles, but copying it to the clipboard failed.', zipCopied ? 'ok' : 'error');
+      } else {
+        setStatus('Agent bundle created' + frames + ' in Documents\\Vibecorder Agent Bundles. Zip creation failed, but the folder is available.', 'error');
+      }
+    } catch (error) {
+      setStatus('Could not create the agent bundle: ' + errorText(error), 'error');
+    } finally {
+      updateCopyPromptState();
+    }
+  }
+
+  async function copyCloudHandoff(flashButton) {
+    if (currentEvidenceType === 'snip' && !elements.instructions.value.trim()) {
+      await copySnipImageDirectly(flashButton);
+      return;
+    }
+    await createAndCopyZipBundle(flashButton);
   }
 
   async function copyDictationText() {
@@ -1509,7 +1514,6 @@
   elements.retryTranscription.addEventListener('click', retryTranscription);
   elements.copyPrompt.addEventListener('click', copyPrompt);
   elements.copyDictation.addEventListener('click', copyDictationText);
-  elements.agentBundle.addEventListener('click', createAgentBundle);
   elements.handoffLocal.addEventListener('click', () => setHandoffMode('local'));
   elements.handoffCloud.addEventListener('click', () => setHandoffMode('cloud'));
   elements.instructions.addEventListener('input', updatePromptPreview);

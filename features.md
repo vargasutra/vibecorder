@@ -108,10 +108,9 @@ This document describes the features currently implemented in Vibecorder.
 ## Agent prompt handoff
 
 - Automatically generated prompt preview combines the user's instructions with the capture evidence.
-- **Zip bundle is the complete one-step handoff**: it creates a zip with the capture, `prompt.md`, `instructions.txt`, metadata, and extracted video frames, then copies the zip itself to the file-drop clipboard so one paste into a zip-capable chat delivers everything. The bundled `prompt.md` is bundle-aware — it references the included files (`recording.webm`, `screenshot.png`, frames folder) rather than dangling local paths or attachment notes.
-- For snips with empty instructions, Zip bundle skips zip creation and copies the PNG image directly instead — a zip of a bare image adds nothing, and pasting the image is the whole workflow.
-- **Copy Agent Prompt** copies only the prompt text, predictably. In local mode that text is the entire workflow because the agent reads the capture from the referenced path. Multi-format clipboard writes (text+image in one write) were tried and abandoned: chat apps like Grok silently discard the text when an image is present, and there is no way to control the target app's paste behavior.
-- **Copy dictation** copies only the user's raw instructions text and lives beside the Dictate button.
+- **Copy Agent Prompt is the complete one-step handoff** and adapts to the Handoff mode. In **Cloud chat** mode it creates a zip with the capture, `prompt.md`, `instructions.txt`, metadata, and extracted video frames, then copies the zip itself to the file-drop clipboard so one paste into a zip-capable chat delivers everything; the button flashes **Zip copied!**. For snips with empty instructions it skips zip creation and copies the PNG image directly instead — a zip of a bare image adds nothing, and the snip is already auto-copied at capture time. In **Local agent** mode it copies the prompt text, which is the entire local workflow because the agent reads the capture from the referenced path. Multi-format clipboard writes (text+image in one write) were tried and abandoned: chat apps like Grok silently discard the text when an image is present, and there is no way to control the target app's paste behavior.
+- The bundled `prompt.md` is bundle-aware — it references the included files (`recording.webm`, `screenshot.png`, frames folder) rather than dangling local paths or attachment notes.
+- **Copy dictation** copies only the user's raw instructions text without the prompt scaffolding, for chats where the user wants to paste just their own words.
 - Copy buttons flash **Copied!** feedback on success because status-line-only feedback proved too subtle to notice.
 - A persisted **Handoff** mode toggle in the review panel selects how the prompt references evidence: **Local agent** mode includes the local WebM/PNG file path for agents that can read this machine, while **Cloud chat** mode omits the path and instead states that the user is providing the capture as a separate attachment in the chat.
 - Video prompts explicitly state that copying/pasting text does not upload, transfer, or attach the video by itself.
@@ -122,7 +121,7 @@ This document describes the features currently implemented in Vibecorder.
 ## Capture handoff and agent bundles
 
 - **Copy video file** writes the finalized video (WebM preferred when available) to the Windows file-drop clipboard so it can be pasted into Explorer or compatible chat/file tools.
-- **Zip bundle** creates a timestamped export folder plus a sibling zip archive under `Documents\Vibecorder Agent Bundles`, then copies the zip itself to the file-drop clipboard so it can be pasted directly into a chat or Explorer.
+- Zip export creates a timestamped folder plus a sibling zip archive under `DocumentsVibecorder Agent Bundles`, then copies the zip itself to the file-drop clipboard so it can be pasted directly into a chat or Explorer.
 - Bundles include the final capture, generated `prompt.md`, raw `instructions.txt`, metadata JSON with important-moment timestamps where applicable, and first/middle/last extracted PNG frames for videos.
 - Bundle export uses the currently edited prompt/instructions so manual corrections are included.
 - Bundle creation is quiet: no Explorer window is opened, and the completion status names the bundle location so the HUD never loses focus unexpectedly.
