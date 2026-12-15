@@ -108,9 +108,12 @@ This document describes the features currently implemented in Vibecorder.
 ## Agent prompt handoff
 
 - Automatically generated prompt preview combines the user's instructions with the capture evidence.
-- **Copy Agent Prompt is the one-click handoff**: for snips it writes the prompt text and the PNG image to the clipboard in a single multi-format write, so one paste into a supporting chat delivers both. For videos it copies the prompt text; the video itself is provided through the WebM path (local), Zip bundle, or Copy video file.
+- **Zip bundle is the complete one-step handoff**: it creates a zip with the capture, `prompt.md`, `instructions.txt`, metadata, and extracted video frames, then copies the zip itself to the file-drop clipboard so one paste into a zip-capable chat delivers everything. The bundled `prompt.md` is bundle-aware — it references the included files (`recording.webm`, `screenshot.png`, frames folder) rather than dangling local paths or attachment notes.
+- For snips with empty instructions, Zip bundle skips zip creation and copies the PNG image directly instead — a zip of a bare image adds nothing, and pasting the image is the whole workflow.
+- **Copy Agent Prompt** copies only the prompt text, predictably. In local mode that text is the entire workflow because the agent reads the capture from the referenced path. Multi-format clipboard writes (text+image in one write) were tried and abandoned: chat apps like Grok silently discard the text when an image is present, and there is no way to control the target app's paste behavior.
+- **Copy dictation** copies only the user's raw instructions text and lives beside the Dictate button.
+- Copy buttons flash **Copied!** feedback on success because status-line-only feedback proved too subtle to notice.
 - A persisted **Handoff** mode toggle in the review panel selects how the prompt references evidence: **Local agent** mode includes the local WebM/PNG file path for agents that can read this machine, while **Cloud chat** mode omits the path and instead states that the user is providing the capture as a separate attachment in the chat.
-- The secondary handoff button adapts to the evidence type: snips offer **Copy dictation** (only the user's raw instructions text), while videos offer **Zip bundle** because agents cannot watch loose video files but can consume extracted frames or a packaged archive.
 - Video prompts explicitly state that copying/pasting text does not upload, transfer, or attach the video by itself.
 - Screenshot prompts explicitly state that copying/pasting text does not upload, transfer, or attach the screenshot by itself.
 - Clipboard copy is validated so empty prompts are not copied.

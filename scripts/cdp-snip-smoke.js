@@ -5,11 +5,13 @@
 //   node scripts/cdp-snip-smoke.js
 
 const fs = require('fs');
+const path = require('path');
 const {
   WebSocketConnection,
   closeAllConnections,
   delay,
   evaluate,
+  foregroundDebuggeeWindow,
   listPageTargets,
   pngDimensions,
   runPowerShell,
@@ -26,12 +28,19 @@ async function main() {
 
   try {
     await mainConnection.send('Page.enable').catch(() => {});
+    await mainConnection.send('Page.bringToFront').catch(() => {});
     await evaluate(mainConnection, `window.localStorage.removeItem('vibecorder.settingsOpen'); window.localStorage.removeItem('vibecorder.snipMode'); window.localStorage.removeItem('vibecorder.snipDelayMs'); true`);
     await mainConnection.send('Page.reload', { ignoreCache: true }).catch(() => {});
     await waitFor('main window readiness', async () => evaluate(
       mainConnection,
       `document.readyState === 'complete' && !!document.getElementById('new-snip')`,
     ));
+
+    foregroundDebuggeeWindow();
+    await waitFor('main window OS visibility', async () => {
+      foregroundDebuggeeWindow();
+      return (await evaluate(mainConnection, `document.visibilityState`)) === 'visible' ? true : null;
+    }, 8000, 400);
 
     const initialWindowState = await waitFor('compact setup window size', async () => {
       const state = await evaluate(mainConnection, `({ width: window.innerWidth, height: window.innerHeight, mode: document.body.className })`);
@@ -165,10 +174,10 @@ async function main() {
     ), 5000, 150);
 
     const handoffButtons = await evaluate(mainConnection, `({
-      dictationVisible: !document.getElementById('copy-dictation').classList.contains('hidden') && !document.getElementById('copy-dictation').disabled,
-      zipHidden: document.getElementById('agent-bundle').classList.contains('hidden'),
+      dictationEnabled: !document.getElementById('copy-dictation').disabled,
+      zipEnabled: !document.getElementById('agent-bundle').disabled,
     })`);
-    if (!handoffButtons.dictationVisible || !handoffButtons.zipHidden) {
+    if (!handoffButtons.dictationEnabled || !handoffButtons.zipEnabled) {
       throw new Error(`Snip handoff buttons are wrong: ${JSON.stringify(handoffButtons)}`);
     }
 
@@ -177,9 +186,9 @@ async function main() {
       const text = runPowerShell('Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Clipboard]::GetText()');
       return text.includes('Windows desktop screenshot') && text.includes(domState.path);
     }, 5000, 150);
-    const combinedClipboardImage = runPowerShell('Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Clipboard]::ContainsImage()');
-    if (combinedClipboardImage !== 'True') {
-      throw new Error('Copy Agent Prompt did not place the snip image on the clipboard alongside the prompt text.');
+    const promptOnlyClipboardImage = runPowerShell('Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Clipboard]::ContainsImage()');
+    if (promptOnlyClipboardImage === 'True') {
+      throw new Error('Copy Agent Prompt should copy text only; the image must not ride along.');
     }
 
     await evaluate(mainConnection, `(()=>{const box=document.getElementById('instructions');box.value='raw dictated words only';box.dispatchEvent(new Event('input'));return true})()`);
@@ -187,12 +196,32 @@ async function main() {
     await waitFor('Copy dictation button', () => (
       runPowerShell('Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Clipboard]::GetText()') === 'raw dictated words only'
     ), 5000, 150);
+
+    await evaluate(mainConnection, `document.getElementById('agent-bundle').click(); true`);
+    const snipZipPath = await waitFor('snip zip bundle clipboard copy', () => {
+      const text = runPowerShell('Add-Type -AssemblyName System.Windows.Forms; $files = [System.Windows.Forms.Clipboard]::GetFileDropList(); if ($files -and $files.Count -gt 0) { $files[0] } else { \"\" }');
+      return text.toLowerCase().endsWith('.zip') && fs.existsSync(text.trim()) ? text.trim() : null;
+    }, 20000, 300);
+    const snipBundlePrompt = fs.readFileSync(path.join(snipZipPath.replace(/\.zip$/, ''), 'prompt.md'), 'utf8');
+    if (!snipBundlePrompt.includes('included in this bundle as screenshot.png')) {
+      throw new Error(`Snip bundle prompt.md is not bundle-aware: ${snipBundlePrompt.slice(0, 120)}`);
+    }
+    if (!snipBundlePrompt.includes('raw dictated words only')) {
+      throw new Error('Snip bundle prompt.md does not include the dictated instructions.');
+    }
+    try { fs.unlinkSync(snipZipPath); } catch (_error) {}
+    try { fs.rmSync(snipZipPath.replace(/\.zip$/, ''), { recursive: true, force: true }); } catch (_error) {}
+
     await evaluate(mainConnection, `(()=>{const box=document.getElementById('instructions');box.value='';box.dispatchEvent(new Event('input'));return true})()`);
-    await evaluate(mainConnection, `document.getElementById('copy-prompt').click(); true`);
-    await waitFor('Copy prompt restoration', () => {
-      const text = runPowerShell('Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Clipboard]::GetText()');
-      return text.includes('Windows desktop screenshot') && text.includes(domState.path);
-    }, 5000, 150);
+    runPowerShell('Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Clipboard]::SetText(\'clipboard reset\')');
+    await evaluate(mainConnection, `document.getElementById('agent-bundle').click(); true`);
+    await waitFor('zip bundle without instructions falls back to image copy', () => (
+      runPowerShell(clipboardScript) === 'True'
+    ), 5000, 150);
+    const fallbackStatus = await evaluate(mainConnection, `document.getElementById('status').textContent`);
+    if (!fallbackStatus.includes('no zip needed')) {
+      throw new Error(`Snip zip fallback status missing: ${fallbackStatus}`);
+    }
 
     await evaluate(mainConnection, `document.getElementById('copy-image').click(); true`);
     await waitFor('clipboard image restoration', () => (

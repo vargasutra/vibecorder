@@ -1,11 +1,13 @@
 'use strict';
 
 const fs = require('fs');
+const path = require('path');
 const {
   WebSocketConnection,
   closeAllConnections,
   delay,
   evaluate,
+  foregroundDebuggeeWindow,
   listPageTargets,
   runPowerShell,
   waitFor,
@@ -25,12 +27,19 @@ async function main() {
 
   try {
     await mainConnection.send('Page.enable').catch(() => {});
+    await mainConnection.send('Page.bringToFront').catch(() => {});
     await evaluate(mainConnection, `window.localStorage.removeItem('vibecorder.settingsOpen'); true`);
     await mainConnection.send('Page.reload', { ignoreCache: true }).catch(() => {});
     await waitFor('main window readiness', async () => evaluate(
       mainConnection,
       `document.readyState === 'complete' && !!document.getElementById('new-recording')`,
     ));
+
+    foregroundDebuggeeWindow();
+    await waitFor('main window OS visibility', async () => {
+      foregroundDebuggeeWindow();
+      return (await evaluate(mainConnection, `document.visibilityState`)) === 'visible' ? true : null;
+    }, 8000, 400);
 
     const micDeviceCount = await evaluate(mainConnection, `navigator.mediaDevices.enumerateDevices().then((devices) => devices.filter((device) => device.kind === 'audioinput').length)`);
     const micValidation = { devices: micDeviceCount, skipped: micDeviceCount === 0 };
@@ -254,10 +263,10 @@ async function main() {
     })`);
 
     const handoffButtons = await evaluate(mainConnection, `({
-      zipVisible: !document.getElementById('agent-bundle').classList.contains('hidden') && !document.getElementById('agent-bundle').disabled,
-      dictationHidden: document.getElementById('copy-dictation').classList.contains('hidden'),
+      zipEnabled: !document.getElementById('agent-bundle').disabled,
+      dictationEnabled: !document.getElementById('copy-dictation').disabled,
     })`);
-    if (!handoffButtons.zipVisible || !handoffButtons.dictationHidden) {
+    if (!handoffButtons.zipEnabled || !handoffButtons.dictationEnabled) {
       throw new Error(`Video handoff buttons are wrong: ${JSON.stringify(handoffButtons)}`);
     }
     await evaluate(mainConnection, `document.getElementById('agent-bundle').click(); true`);
@@ -268,6 +277,10 @@ async function main() {
     const bundleStatusText = await evaluate(mainConnection, `document.getElementById('status').textContent`);
     if (!bundleStatusText.includes('copied to the clipboard')) {
       throw new Error(`Zip bundle status did not report clipboard copy: ${bundleStatusText}`);
+    }
+    const bundlePrompt = fs.readFileSync(path.join(bundleStatus.replace(/\.zip$/, ''), 'prompt.md'), 'utf8');
+    if (!bundlePrompt.includes('included in this bundle as recording.')) {
+      throw new Error(`Video bundle prompt.md is not bundle-aware: ${bundlePrompt.slice(0, 120)}`);
     }
     try { fs.unlinkSync(bundleStatus); } catch (_error) {}
     try { fs.rmSync(bundleStatus.replace(/\.zip$/, ''), { recursive: true, force: true }); } catch (_error) {}

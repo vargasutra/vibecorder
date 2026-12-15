@@ -189,6 +189,7 @@
           <div class="prompt-header">
             <span class="section-label">Dictate prompt</span>
             <div class="dictate-actions">
+              <button type="button" id="copy-dictation" class="retry-small" disabled title="Copy only your dictated/typed instructions, without the prompt context">Copy dictation</button>
               <button type="button" id="retry-transcription" class="hidden retry-small">Retry</button>
               <button type="button" id="dictate" class="dictate-pill"><span class="mic-pulse" aria-hidden="true"></span><span id="dictate-label">Dictate</span></button>
             </div>
@@ -214,11 +215,10 @@
         </div>
 
         <div class="handoff-actions">
-          <button type="button" id="copy-dictation" class="agent-bundle-btn hidden" disabled title="Copy only your dictated/typed instructions, without the prompt context">Copy dictation</button>
-          <button type="button" id="agent-bundle" class="agent-bundle-btn" disabled title="Create a zip with the video, extracted frames, prompt, and metadata — and copy the zip to the clipboard">Zip bundle</button>
+          <button type="button" id="agent-bundle" class="agent-bundle-btn" disabled title="Create a zip with the capture, extracted frames, prompt, and metadata — and copy the zip to the clipboard">Zip bundle</button>
           <button type="button" id="copy-prompt" class="copy-prompt-btn" disabled>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-            Copy Agent Prompt
+            <span class="copy-prompt-label">Copy Agent Prompt</span>
           </button>
         </div>
       </section>
@@ -257,7 +257,7 @@
         </section>
         <section class="help-section">
           <strong>Review and handoff</strong>
-          <p>Copy Agent Prompt is the one-click handoff: it copies the prompt text and, for snips, the image itself in the same clipboard write — paste once into the chat. Use the Handoff toggle to choose Local agent (prompt includes the file path so the agent reads it itself) or Cloud chat (prompt says you attach the file instead). For videos, Zip bundle creates a zip with the video, extracted frames, and metadata, and copies the zip straight to the clipboard. Copy dictation copies only your own instructions text.</p>
+          <p>Zip bundle is the complete one-step handoff: it creates a zip with the capture, prompt, instructions, metadata, and extracted video frames, then copies the zip so you can paste it straight into the chat. For a snip without instructions it simply copies the image instead — a zip would add nothing. Copy Agent Prompt copies only the prompt text: in Local agent mode the prompt references the file path so the agent reads the capture itself, which is the whole local workflow. Copy dictation copies just your instructions. Copy image and Copy video file remain in the media cards as backups.</p>
         </section>
         <section class="help-section">
           <strong>Current shortcuts</strong>

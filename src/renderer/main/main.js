@@ -601,10 +601,8 @@
     const hasVideo = currentEvidenceType === 'video' && currentRecording && currentRecording.videoPath;
     const hasSnip = currentEvidenceType === 'snip' && currentSnip && currentSnip.imagePath;
     elements.copyPrompt.disabled = !(hasVideo || hasSnip);
-    elements.agentBundle.classList.toggle('hidden', !hasVideo);
-    elements.agentBundle.disabled = !hasVideo;
-    elements.copyDictation.classList.toggle('hidden', !hasSnip);
-    elements.copyDictation.disabled = !hasSnip;
+    elements.agentBundle.disabled = !(hasVideo || hasSnip);
+    elements.copyDictation.disabled = !(hasVideo || hasSnip);
   }
 
   function updateRecording(payload) {
@@ -752,6 +750,42 @@
     const instructions = elements.instructions.value.trim() || '(No instructions have been written yet. Edit this section before or after copying.)';
     if (currentEvidenceType === 'snip') return buildSnipPromptText(instructions);
     return buildVideoPromptText(instructions);
+  }
+
+  function buildBundlePromptText(instructions) {
+    if (currentEvidenceType === 'snip') {
+      const dimensions = currentSnip && currentSnip.width && currentSnip.height ? `${currentSnip.width} × ${currentSnip.height} pixels` : 'unknown dimensions';
+      return [
+        'I captured a Windows desktop screenshot to provide visual context for this request. The screenshot is included in this bundle as screenshot.png, with capture details in metadata.json.',
+        '',
+        `Image dimensions: ${dimensions}`,
+        '',
+        'Instructions:',
+        instructions,
+      ].join('\n');
+    }
+    const webmPath = currentRecording && currentRecording.webmPath ? String(currentRecording.webmPath) : null;
+    const primaryPath = currentRecording && currentRecording.videoPath ? String(currentRecording.videoPath) : null;
+    const agentPath = webmPath || primaryPath || '';
+    const extension = agentPath.toLowerCase().endsWith('.webm') ? '.webm' : '.mp4';
+    const videoFormat = extension === '.webm' ? 'WebM' : 'MP4';
+    const duration = currentRecording && currentRecording.durationMs ? formatDuration(currentRecording.durationMs) : 'unknown duration';
+    const importantMomentsMs = currentRecording && Array.isArray(currentRecording.importantMomentsMs)
+      ? currentRecording.importantMomentsMs.filter((value) => Number.isFinite(value) && value >= 0)
+      : [];
+    const importantMomentsLine = importantMomentsMs.length
+      ? `Important moments: ${importantMomentsMs.map((value) => formatTimestamp(value)).join(', ')}`
+      : null;
+    return [
+      `I recorded a Windows desktop region to provide visual context for this request. The recording is included in this bundle as recording${extension}, with extracted frame images in the frames folder and capture details in metadata.json.`,
+      '',
+      `Video format: ${videoFormat}`,
+      `Recording duration: ${duration}`,
+      ...(importantMomentsLine ? [importantMomentsLine] : []),
+      '',
+      'Instructions:',
+      instructions,
+    ].join('\n');
   }
 
   function updatePromptPreview() {
@@ -1337,12 +1371,22 @@
 
   async function createAgentBundle() {
     updatePromptPreview();
+    if (currentEvidenceType === 'snip' && !elements.instructions.value.trim()) {
+      try {
+        await api.copySnipImage();
+        flashButtonCopied(elements.agentBundle, 'Image copied');
+        setStatus('No instructions, so no zip needed — the PNG was copied instead. Paste it directly into the chat.', 'ok');
+      } catch (error) {
+        setStatus(`Copy failed: ${errorText(error)}`, 'error');
+      }
+      return;
+    }
     elements.agentBundle.disabled = true;
     setStatus('Creating an agent-ready bundle…', 'busy');
     try {
       const result = await api.createAgentBundle({
         type: currentEvidenceType,
-        prompt: elements.promptPreview.value,
+        prompt: buildBundlePromptText(elements.instructions.value.trim() || '(No instructions have been written yet.)'),
         instructions: elements.instructions.value,
       });
       const frames = result.frameCount ? ' with ' + result.frameCount + ' extracted frame(s)' : '';
@@ -1352,6 +1396,7 @@
           await api.copyFilePath(result.zipPath);
           zipCopied = true;
         } catch (_copyError) {}
+        if (zipCopied) flashButtonCopied(elements.agentBundle, 'Zip copied!');
         setStatus(zipCopied
           ? 'Zip bundle created' + frames + ' and copied to the clipboard. Paste it into your chat or Explorer.'
           : 'Zip bundle created' + frames + ' in Documents\\Vibecorder Agent Bundles, but copying it to the clipboard failed.', zipCopied ? 'ok' : 'error');
@@ -1365,17 +1410,27 @@
     }
   }
 
+  function flashButtonCopied(button, flashText) {
+    const label = button.querySelector('.copy-prompt-label') || button;
+    const original = label.textContent;
+    if (button.dataset.flashOriginal) return;
+    button.dataset.flashOriginal = original;
+    label.textContent = flashText || 'Copied!';
+    setTimeout(() => {
+      label.textContent = button.dataset.flashOriginal;
+      delete button.dataset.flashOriginal;
+    }, 1600);
+  }
+
   async function copyPrompt() {
     updatePromptPreview();
     try {
-      const snipImagePath = currentEvidenceType === 'snip' && currentSnip ? currentSnip.imagePath : null;
-      await api.copyPrompt(snipImagePath ? { text: elements.promptPreview.value, imagePath: snipImagePath } : elements.promptPreview.value);
-      if (currentEvidenceType === 'snip') {
-        setStatus('Prompt and image copied together. Paste once into your chat — both should appear; if the image is missing, use Copy image as a backup.', 'ok');
-      } else if (handoffMode === 'local') {
-        setStatus('Prompt copied. Paste it into your agent — it reads the video file from the path itself.', 'ok');
+      await api.copyPrompt(elements.promptPreview.value);
+      flashButtonCopied(elements.copyPrompt);
+      if (handoffMode === 'local') {
+        setStatus('Prompt copied. Paste it into your agent — it reads the capture from the referenced path itself.', 'ok');
       } else {
-        setStatus('Prompt copied. Paste it into your chat, then provide the video with Zip bundle or Copy video file.', 'ok');
+        setStatus('Prompt text copied. For a complete one-file handoff, use Zip bundle and paste the zip into the chat instead.', 'ok');
       }
     } catch (error) {
       setStatus(`Copy failed: ${errorText(error)}`, 'error');
@@ -1390,6 +1445,7 @@
     }
     try {
       await api.copyPrompt(text);
+      flashButtonCopied(elements.copyDictation);
       setStatus('Dictation text copied without the prompt context.', 'ok');
     } catch (error) {
       setStatus(`Copy failed: ${errorText(error)}`, 'error');

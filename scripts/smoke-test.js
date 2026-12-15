@@ -191,7 +191,7 @@ assert.ok(mainHtml.includes('id="output-format-select"') && mainHtml.includes('v
 assert.ok(mainHtml.includes('id="help-button"') && mainHtml.includes('id="help-popover"'), 'main UI is missing the quick-help affordance');
 assert.ok(mainHtml.includes('id="help-customize-shortcuts"') && mainHtml.includes('id="help-shortcut-summary"'), 'quick help does not expose shortcut discovery/customization');
 assert.ok(mainHtml.includes('WebM is the default video format'), 'quick help does not explain the WebM default video format');
-assert.ok(mainHtml.includes('one-click handoff'), 'quick help does not explain the one-click handoff workflow');
+assert.ok(mainHtml.includes('one-step handoff'), 'quick help does not explain the zip handoff workflow');
 assert.ok((mainHtml.match(/class="persisted-chip"/g) || []).length === 4, 'persisted capture defaults are not clearly labeled');
 assert.ok(mainHtml.includes('id="handoff-local"') && mainHtml.includes('id="handoff-cloud"'), 'main UI is missing the local/cloud handoff mode selector');
 assert.ok(mainHtml.includes('id="mic-meter-row"') && mainHtml.includes('id="mic-meter-fill"') && mainHtml.includes('id="mic-meter-status"'), 'main UI is missing the microphone level meter');
@@ -212,7 +212,9 @@ assert.ok(controlRenderer.includes("action('mark')") && controlRenderer.includes
 assert.ok(controlRenderer.includes('updateMicMeter') && controlRenderer.includes('data.micLevel'), 'recording controls do not render microphone levels');
 
 const mainProcess = fs.readFileSync(path.join(root, 'src/main/main.js'), 'utf8');
-assert.ok(mainProcess.includes('copyTextAndImageToClipboard') && mainProcess.includes('SetDataObject'), 'main process must support combined text+image clipboard writes for snip handoff');
+assert.ok(mainRenderer.includes('buildBundlePromptText') && mainRenderer.includes('included in this bundle as'), 'bundle prompt.md must reference the bundled files rather than local paths');
+assert.ok(mainRenderer.includes('no zip needed'), 'snip zip bundle must fall back to image copy when there are no instructions');
+assert.ok(mainRenderer.includes('flashButtonCopied'), 'copy buttons must flash Copied feedback');
 assert.ok(mainProcess.includes("ipcMain.handle('file:copy-path'"), 'main process file-copy IPC for zip clipboard handoff is missing');
 assert.ok(mainProcess.includes("? value : 'webm'"), 'main process capture default must fall back to WebM output');
 assert.ok(mainProcess.includes("ipcMain.handle('ui:new-snip'"), 'main process snip capture IPC is missing');

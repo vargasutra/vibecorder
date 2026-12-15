@@ -287,12 +287,21 @@ function closeAllConnections() {
   for (const connection of [...openConnections]) connection.close();
 }
 
+function foregroundDebuggeeWindow() {
+  return runPowerShell(
+    "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class Win32Fg { [DllImport(\"user32.dll\")] public static extern bool SetForegroundWindow(System.IntPtr hWnd); [DllImport(\"user32.dll\")] public static extern bool ShowWindow(System.IntPtr hWnd, int nCmdShow); }'; "
+    + "$proc = Get-CimInstance Win32_Process -Filter \"Name='electron.exe'\" | Where-Object { $_.CommandLine -like '*--remote-debugging-port=9222*' -and $_.CommandLine -notlike '*--type=*' } | Select-Object -First 1; "
+    + 'if ($proc) { $hwnd = (Get-Process -Id $proc.ProcessId).MainWindowHandle; if ($hwnd -ne 0) { [Win32Fg]::ShowWindow($hwnd, 9) | Out-Null; [Win32Fg]::SetForegroundWindow($hwnd) | Out-Null; "foregrounded" } else { "no-hwnd" } } else { "no-proc" }',
+  );
+}
+
 module.exports = {
   WebSocketConnection,
   closeAllConnections,
   delay,
   evaluate,
   fetchJson,
+  foregroundDebuggeeWindow,
   listPageTargets,
   pngDimensions,
   runPowerShell,

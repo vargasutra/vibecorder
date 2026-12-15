@@ -5,7 +5,6 @@ const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
 const crypto = require('crypto');
-const os = require('os');
 const { spawn } = require('child_process');
 const { pathToFileURL } = require('url');
 const { DEFAULT_WHISPER_MODEL, createTranscriptionService, seedBundledWhisperModel } = require('./transcription');
@@ -727,25 +726,6 @@ Add-Type -TypeDefinition $definition
   return region;
 }
 
-async function copyTextAndImageToClipboard(text, imagePath) {
-  const textFile = path.join(os.tmpdir(), `vibecorder-clipboard-${process.pid}-${Date.now()}.txt`);
-  await fsp.writeFile(textFile, String(text), 'utf8');
-  const script = 'Add-Type -AssemblyName System.Windows.Forms; '
-    + 'Add-Type -AssemblyName System.Drawing; '
-    + '$text = [System.IO.File]::ReadAllText(' + powerShellSingleQuoted(textFile) + '); '
-    + '$data = New-Object System.Windows.Forms.DataObject; '
-    + '$data.SetText($text, [System.Windows.Forms.TextDataFormat]::UnicodeText); '
-    + '$image = [System.Drawing.Image]::FromFile(' + powerShellSingleQuoted(imagePath) + '); '
-    + '$data.SetImage($image); '
-    + '[System.Windows.Forms.Clipboard]::SetDataObject($data, $true); '
-    + '$image.Dispose()';
-  try {
-    await runWindowsPowerShell(script, 10000);
-  } finally {
-    await fsp.unlink(textFile).catch(() => {});
-  }
-}
-
 async function copyFilePathsToClipboard(filePaths) {
   const paths = Array.isArray(filePaths) ? filePaths.filter(Boolean) : [];
   if (!paths.length) throw new Error('There is no file to copy.');
@@ -824,7 +804,7 @@ async function createAgentBundle(rawOptions = {}) {
   const mediaMetadata = { type };
 
   if (type === 'video') {
-    sourcePath = activeSession && (activeSession.finalPath || activeSession.mp4Path || activeSession.webmPath);
+    sourcePath = activeSession && (activeSession.webmPath || activeSession.finalPath || activeSession.mp4Path);
     if (!sourcePath || !fs.existsSync(sourcePath)) throw new Error('There is no completed video recording to bundle.');
     const videoExtension = path.extname(sourcePath).toLowerCase() === '.webm' ? '.webm' : '.mp4';
     mediaFileName = 'recording' + videoExtension;
@@ -2155,14 +2135,8 @@ function registerIpcHandlers() {
     return true;
   });
 
-  ipcMain.handle('prompt:copy', async (_event, payload) => {
-    const text = payload && typeof payload === 'object' ? payload.text : payload;
-    const imagePath = payload && typeof payload === 'object' && typeof payload.imagePath === 'string' ? payload.imagePath : null;
+  ipcMain.handle('prompt:copy', async (_event, text) => {
     if (!text || !String(text).trim()) throw new Error('There is no prompt text to copy.');
-    if (imagePath && fs.existsSync(imagePath)) {
-      await copyTextAndImageToClipboard(String(text), imagePath);
-      return true;
-    }
     await withTimeout(clipboard.writeText(String(text)), CLIPBOARD_WRITE_TIMEOUT_MS, 'Timed out while writing the prompt to the clipboard.');
     return true;
   });
