@@ -6,6 +6,7 @@ const {
   WebSocketConnection,
   closeAllConnections,
   delay,
+  foregroundDebuggeeWindow,
   evaluate,
   listPageTargets,
   waitFor,
@@ -63,6 +64,7 @@ async function primaryOverlay() {
 async function main() {
   fs.mkdirSync(outputDirectory, { recursive: true });
   const mainConnection = await findMain();
+  foregroundDebuggeeWindow();
 
   await evaluate(mainConnection, `window.localStorage.removeItem('vibecorder.settingsOpen'); true`);
   await mainConnection.send('Page.reload', { ignoreCache: true }).catch(() => {});
@@ -81,7 +83,7 @@ async function main() {
   await evaluate(mainConnection, `document.getElementById('close-hotkeys').click(); document.getElementById('toggle-capture-settings').click(); true`);
   await delay(350);
 
-  await evaluate(mainConnection, `document.getElementById('new-recording').click(); true`);
+  await evaluate(mainConnection, `(()=>{const select=document.getElementById('output-format-select');select.value='webm';select.dispatchEvent(new Event('change'));document.getElementById('new-recording').click();return true})()`);
   let overlay = await primaryOverlay();
   await dragOverlay(overlay.connection, 80, 80, 340, 250);
   const controlTarget = await waitFor('control target', async () => (await listPageTargets()).find((target) => target.url.includes('/renderer/control/index.html')) || null, 8000, 150);
@@ -91,7 +93,7 @@ async function main() {
   await capture(controlConnection, '04-recording-controls.png');
   await delay(700);
   await evaluate(controlConnection, `document.getElementById('stop').click(); true`);
-  await waitFor('video review', async () => evaluate(mainConnection, `document.body.classList.contains('mode-video') && document.getElementById('video-path').textContent.endsWith('.mp4')`), 20000, 250);
+  await waitFor('video review', async () => evaluate(mainConnection, `document.body.classList.contains('mode-video') && document.getElementById('video-path').textContent.endsWith('.webm')`), 20000, 250);
   await delay(1000);
   await capture(mainConnection, '05-video-review.png');
 

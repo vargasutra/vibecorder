@@ -121,7 +121,7 @@ This document describes the features currently implemented in Vibecorder.
 ## Capture handoff and agent bundles
 
 - **Copy video file** writes the finalized video (WebM preferred when available) to the Windows file-drop clipboard so it can be pasted into Explorer or compatible chat/file tools.
-- Zip export creates a timestamped folder plus a sibling zip archive under `DocumentsVibecorder Agent Bundles`, then copies the zip itself to the file-drop clipboard so it can be pasted directly into a chat or Explorer.
+- Zip export creates a timestamped folder plus a sibling zip archive under `Documents\Vibecorder Agent Bundles`, then copies the zip itself to the file-drop clipboard so it can be pasted directly into a chat or Explorer.
 - Bundles include the final capture, generated `prompt.md`, raw `instructions.txt`, metadata JSON with important-moment timestamps where applicable, and first/middle/last extracted PNG frames for videos.
 - Bundle export uses the currently edited prompt/instructions so manual corrections are included.
 - Bundle creation is quiet: no Explorer window is opened, and the completion status names the bundle location so the HUD never loses focus unexpectedly.

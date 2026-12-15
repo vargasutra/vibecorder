@@ -4,6 +4,19 @@ This handoff summarizes the recommended website updates for `vibecorder.app` aft
 
 > **Status update:** these recommendations have now been implemented. GitHub Release `v0.6.1` is published, the live site links to it, the Whisper/privacy/FAQ/download sections are present, the shortcut spacing bug is fixed, SEO/Open Graph metadata exists, and SHA-256 hashes are published. The remaining polish item is optional: make **Download installer** and **Download portable** link directly to their respective release assets rather than both linking to `/releases/latest`. The rest of this document is retained as the original implementation checklist/reference.
 
+---
+
+## 0.7.0 update notes (unreleased — apply when 0.7.0 ships)
+
+The capture-handoff UX was redesigned after 0.6.1. When 0.7.0 is released, the website should be updated to describe the new workflow. The key changes:
+
+- **Copy Agent Prompt is now the one-click handoff.** In **Cloud chat** mode (new persisted Handoff toggle in the review panel) it creates a zip containing the capture, a bundle-aware `prompt.md`, `instructions.txt`, metadata, and extracted video frames, then copies the zip itself to the clipboard — one paste into a zip-capable chat (verified working with Grok) delivers everything. In **Local agent** mode it copies the prompt text, which is the complete local workflow because the agent reads the capture from the referenced file path.
+- **Snips without instructions** skip zip creation entirely: the PNG is copied directly (and is in fact auto-copied the moment the snip is captured), so bare screenshots are a zero-click paste.
+- **Copy dictation** copies just the user's raw words without prompt scaffolding.
+- **WebM is now the default video format** because desktop agents consume WebM directly; MP4 is opt-in. Prompts reference the `.webm` path whenever one exists. This is a meaningful differentiator to mention: the videos Vibecorder produces are directly consumable by coding agents.
+- The product positioning "voice-to-agent handoff" is now literally one click; the workflow section of the site should show: capture → dictate → click once → paste once.
+- Fresh screenshots are in `docs/screenshots/` and inside `docs/vibecorder-web-handoff.zip`; the review shots (05/06) show the new Handoff toggle and two-button handoff row.
+
 ## Current site status
 
 The site already looks clean, confident, and professional. The screenshots communicate the product well, and the existing structure is strong:
