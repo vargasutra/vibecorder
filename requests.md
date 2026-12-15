@@ -87,33 +87,17 @@ A small live input-level meter is available before and during recording:
 
 This helps the user confirm that the selected microphone is working before they waste time recording silent narration.
 
-### 9. Simple trimming
+### 9. Simple trimming — declined
 
-After recording, allow the user to trim unwanted material from the beginning and end.
+Declined by the owner: recordings already have a manual stop button, re-recording a take is cheap, and trimming pulls Vibecorder toward video-editor territory, which is out of scope for a capture-and-handoff tool. Do not re-propose unless the owner asks.
 
-The interface can remain simple:
+### 10. Countdown before recording — declined
 
-- Set start point
-- Set end point
-- Save trimmed copy
+Declined by the owner: waiting on a timer slows down the capture workflow. The existing snip delay option remains available for screenshots specifically, but a pre-recording countdown is not wanted.
 
-The original untrimmed file should be preserved unless the user explicitly chooses otherwise.
+### 11. Cursor highlight and click indicator — declined
 
-### 10. Countdown before recording
-
-Add an optional countdown before capture starts, such as 3 seconds.
-
-This gives the user time to prepare the window, mouse position, or demonstration before recording begins.
-
-### 11. Cursor highlight and click indicator
-
-Add optional visual aids to the captured video:
-
-- Highlight around the mouse cursor
-- Visible flash or ring when clicking
-- Optional key-press display for common shortcuts
-
-This makes demonstrations easier for humans and AI agents to interpret.
+Declined by the owner: the current recordings already serve the workflow well, and the owner prefers keeping Vibecorder super simple. Note for any future reconsideration: cursor highlighting alone is feasible with pure Electron, but click/key indicators require a native global-input-hook dependency and raise privacy concerns (displaying typed keys), which is a large complexity cost for this app.
 
 ### 12. Prompt templates
 
