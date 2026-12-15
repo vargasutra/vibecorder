@@ -163,6 +163,8 @@ assert.ok(mainRenderer.includes('getFloatTimeDomainData') && mainRenderer.includ
 assert.ok(mainRenderer.includes('dictationMeterFill') && mainRenderer.includes('smoothedLevel'), 'renderer dictation level metering is missing');
 assert.ok(mainRenderer.includes('handoffMode') && mainRenderer.includes('vibecorder.handoffMode'), 'renderer handoff mode persistence is missing');
 assert.ok(mainRenderer.includes('separate attachment in this chat'), 'cloud handoff prompt wording is missing');
+assert.ok(mainRenderer.includes('resetInstructionsForNewCapture') && mainRenderer.includes('evidenceGeneration'), 'renderer must reset instructions when a new capture arrives');
+assert.ok(mainRenderer.includes('abortDictationCapture'), 'renderer must abort in-progress dictation when a new capture arrives');
 
 const mainHtml = fs.readFileSync(path.join(root, 'src/renderer/main/index.html'), 'utf8');
 assert.ok(mainHtml.includes('id="new-snip"'), 'main UI is missing the New snip button');
@@ -242,6 +244,7 @@ assert.ok(mainProcess.includes("performControlAction('mark')") && mainProcess.in
 assert.ok(mainProcess.includes("ipcMain.handle('editor:open'") && mainProcess.includes('finishAnnotatedSnip'), 'main process snip annotation editor IPC is missing');
 assert.ok(mainProcess.includes("ipcMain.handle('video:copy-file'") && mainProcess.includes('copyFilePathsToClipboard'), 'main process video file clipboard IPC is missing');
 assert.ok(mainProcess.includes('createAgentBundle') && mainProcess.includes('extractVideoFramesForBundle') && mainProcess.includes('Compress-Archive'), 'main process agent-ready bundle export is missing');
+assert.ok(!mainProcess.includes('shell.showItemInFolder(zipPath || bundlePath)'), 'agent bundle export must not open an Explorer window');
 assert.ok(mainProcess.includes('findBundledWhisperModelDir') && mainProcess.includes('seedBundledWhisperModel'), 'main process bundled Whisper seeding is missing');
 assert.ok(mainProcess.includes("broadcastEvent('dictation-progress'"), 'main process dictation progress events are missing');
 

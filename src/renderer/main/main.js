@@ -86,6 +86,7 @@
   let microphoneDevices = [];
   let dictation = null;
   let handoffMode = 'local';
+  let evidenceGeneration = 0;
   let transcriptionInProgress = false;
   let lastFailedDictationPath = null;
   let recoveryState = null;
@@ -981,6 +982,7 @@
     } else if (name === 'recording-finalizing') {
       setStatus('Finalizing and converting the recording to MP4…', 'busy');
     } else if (name === 'recording-ready') {
+      resetInstructionsForNewCapture();
       updateRecording(data);
       if (data.recovered && data.videoPath) {
         setStatus(`Recovered recording saved to ${data.videoPath}. Review it before copying your prompt.`, 'ok');
@@ -1007,6 +1009,7 @@
       updateRecording(data);
       setStatus(`Saved MP4 to ${data.videoPath}`, 'ok');
     } else if (name === 'snip-ready') {
+      resetInstructionsForNewCapture();
       updateSnip(data);
       if (!data.copyError) setStatus(`Snip captured and copied to the clipboard. Saved PNG: ${data.width} × ${data.height}.`, 'ok');
     } else if (name === 'snip-saved') {
@@ -1148,6 +1151,33 @@
     return buffer;
   }
 
+  function abortDictationCapture() {
+    if (!dictation) return;
+    const activeDictation = dictation;
+    dictation = null;
+    try {
+      activeDictation.processor.disconnect();
+      activeDictation.silentGain.disconnect();
+      activeDictation.source.disconnect();
+    } catch (_error) {}
+    activeDictation.stream.getTracks().forEach((track) => track.stop());
+    activeDictation.audioContext.close().catch(() => {});
+    elements.dictationMeter.classList.add('hidden');
+  }
+
+  function resetInstructionsForNewCapture() {
+    evidenceGeneration += 1;
+    abortDictationCapture();
+    elements.instructions.value = '';
+    lastFailedDictationPath = null;
+    elements.retryTranscription.classList.add('hidden');
+    elements.dictate.disabled = false;
+    elements.dictateLabel.textContent = 'Dictate';
+    elements.dictate.classList.remove('recording');
+    setDictationStatus('Dictation uses your microphone and is separate from recording audio.');
+    updatePromptPreview();
+  }
+
   async function startDictation() {
     if (dictation) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -1235,7 +1265,9 @@
       const wavBuffer = encodeWavPcm16(samples, activeDictation.sampleRate);
       transcriptionInProgress = true;
       setDictationStatus('Preparing local Whisper transcription…');
+      const generationAtStop = evidenceGeneration;
       const result = await api.transcribeWav(wavBuffer);
+      if (generationAtStop !== evidenceGeneration) return;
       if (result.ok) {
         appendTranscription(result.text);
         lastFailedDictationPath = null;
@@ -1270,7 +1302,9 @@
     try {
       elements.retryTranscription.disabled = true;
       setDictationStatus('Retrying transcription…');
+      const generationAtRetry = evidenceGeneration;
       const result = await api.retryTranscription(lastFailedDictationPath);
+      if (generationAtRetry !== evidenceGeneration) return;
       if (result.ok) {
         appendTranscription(result.text);
         lastFailedDictationPath = null;
@@ -1307,7 +1341,7 @@
       });
       const frames = result.frameCount ? ' with ' + result.frameCount + ' extracted frame(s)' : '';
       const zip = result.zipPath ? ' Zip created.' : ' Zip creation failed, but the folder is available.';
-      setStatus('Agent bundle created' + frames + '.' + zip, result.zipPath || !result.warnings.length ? 'ok' : 'error');
+      setStatus('Agent bundle created' + frames + ' in Documents\\Vibecorder Agent Bundles.' + zip, result.zipPath || !result.warnings.length ? 'ok' : 'error');
     } catch (error) {
       setStatus('Could not create the agent bundle: ' + errorText(error), 'error');
     } finally {

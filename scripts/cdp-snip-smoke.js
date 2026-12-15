@@ -49,6 +49,7 @@ async function main() {
     ), 5000, 100);
 
     const beforePath = await evaluate(mainConnection, `document.getElementById('snip-path').textContent`);
+    await evaluate(mainConnection, `document.getElementById('instructions').value='stale instructions from a previous capture'; true`);
     await evaluate(mainConnection, `document.getElementById('new-snip').click(); true`);
 
     const overlayChoice = await waitFor('selection overlay windows', async () => {
@@ -125,6 +126,7 @@ async function main() {
         saveDisabled: document.getElementById('save-snip-as').disabled,
         copyPromptDisabled: document.getElementById('copy-prompt').disabled,
         prompt: document.getElementById('prompt-preview').value,
+        instructions: document.getElementById('instructions').value,
         warnings: document.getElementById('snip-warnings').textContent,
         innerWidth: window.innerWidth,
         innerHeight: window.innerHeight,
@@ -140,6 +142,9 @@ async function main() {
     }
     if (!domState.prompt.includes('Windows desktop screenshot') || !domState.prompt.includes(domState.path)) {
       throw new Error('The copied prompt text does not correctly reference the snip.');
+    }
+    if (domState.instructions !== '' || domState.prompt.includes('stale instructions from a previous capture')) {
+      throw new Error(`Instructions were not reset for the new snip: ${JSON.stringify({ instructions: domState.instructions })}`);
     }
     if (domState.copyDisabled || domState.saveDisabled || domState.copyPromptDisabled) {
       throw new Error('One or more snip actions remained disabled.');

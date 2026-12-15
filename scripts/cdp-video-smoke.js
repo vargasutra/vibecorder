@@ -261,6 +261,10 @@ async function main() {
       throw new Error(`Video repeat geometry ${repeatState.region.width}x${repeatState.region.height} did not match the original selection ${width}x${height}`);
     }
 
+    await evaluate(mainConnection, `(()=>{const box=document.getElementById('instructions');box.value='stale instructions from the first capture';box.dispatchEvent(new Event('input'));return true})()`);
+    const staleInstructionsPresent = await evaluate(mainConnection, `document.getElementById('prompt-preview').value.includes('stale instructions from the first capture')`);
+    if (!staleInstructionsPresent) throw new Error('Could not seed stale instructions for the reset validation.');
+
     const repeatStart = await evaluate(mainConnection, `window.vibecorder.repeatLastCapture({ microphone: false, systemAudio: false, micDeviceId: '', fps: 20, outputFormat: '${outputFormat}' })`, 20000);
     if (!repeatStart.started || !repeatStart.repeated) throw new Error(`Repeat-last-capture did not start a repeated video: ${JSON.stringify(repeatStart)}`);
     const repeatedControlTarget = await waitFor('repeated recording control window', async () => {
@@ -295,6 +299,13 @@ async function main() {
     if (!fs.existsSync(repeatedVideoState.path) || fs.statSync(repeatedVideoState.path).size <= 0) {
       throw new Error(`Repeated video file is missing or empty: ${repeatedVideoState.path}`);
     }
+    const instructionsReset = await evaluate(mainConnection, `({
+      instructions: document.getElementById('instructions').value,
+      promptHasStale: document.getElementById('prompt-preview').value.includes('stale instructions from the first capture'),
+    })`);
+    if (instructionsReset.instructions !== '' || instructionsReset.promptHasStale) {
+      throw new Error(`Instructions were not reset for the new capture: ${JSON.stringify(instructionsReset)}`);
+    }
     repeatedControlConnection.close();
 
     console.log(JSON.stringify({
@@ -323,6 +334,7 @@ async function main() {
         path: repeatedVideoState.path,
         bytes: fs.statSync(repeatedVideoState.path).size,
         readyState: repeatedVideoState.readyState,
+        instructionsReset: instructionsReset.instructions === '' && !instructionsReset.promptHasStale,
       },
     }, null, 2));
   } finally {

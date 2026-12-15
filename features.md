@@ -120,7 +120,8 @@ This document describes the features currently implemented in Vibecorder.
 - **Agent bundle** creates a timestamped export folder plus a sibling zip archive under `Documents\Vibecorder Agent Bundles`.
 - Bundles include the final capture, generated `prompt.md`, raw `instructions.txt`, metadata JSON with important-moment timestamps where applicable, and first/middle/last extracted PNG frames for videos.
 - Bundle export uses the currently edited prompt/instructions so manual corrections are included.
-- Export folders open in Explorer after creation while the zip remains available for upload-oriented workflows.
+- Bundle creation is quiet: no Explorer window is opened, and the completion status names the bundle location so the HUD never loses focus unexpectedly.
+- Dictated/typed instructions belong to the current capture: when a new video or snip arrives in review, previous instructions, transcription state, and any in-progress dictation are reset so stale text never leaks into a new capture's prompt. Transcription completions are generation-guarded so a slow Whisper result cannot append to the wrong capture.
 
 ## Packaging and distribution
 

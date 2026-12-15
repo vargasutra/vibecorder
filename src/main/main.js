@@ -868,7 +868,6 @@ async function createAgentBundle(rawOptions = {}) {
     await writeJsonFile(path.join(bundlePath, 'metadata.json'), metadata);
   }
 
-  shell.showItemInFolder(zipPath || bundlePath);
   return {
     bundlePath,
     zipPath,
