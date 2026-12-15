@@ -91,6 +91,14 @@
             </button>
           </div>
 
+          <div class="mic-meter-row" id="mic-meter-row">
+            <span class="mic-meter-label">Mic level</span>
+            <div class="mic-meter-track" id="mic-meter-track">
+              <div class="mic-meter-fill" id="mic-meter-fill"></div>
+            </div>
+            <span class="mic-meter-status" id="mic-meter-status">Mic off</span>
+          </div>
+
           <div class="snip-option-grid">
             <div class="option-row stacked-option">
               <label for="fps-select" class="row-label">Frame rate</label>
@@ -224,7 +232,7 @@
       <div class="help-content">
         <section class="help-section">
           <strong>Capture</strong>
-          <p>Choose <strong>New recording</strong> or <strong>New snip</strong>, then drag a region. Esc or right-click cancels. Window, full-screen, and delayed snips are in Capture settings.</p>
+          <p>Choose <strong>New recording</strong> or <strong>New snip</strong>, then drag a region. Esc or right-click cancels. Window, full-screen, and delayed snips are in Capture settings, along with a live mic level meter so you can confirm your microphone before recording.</p>
         </section>
         <section class="help-section">
           <strong>Saved defaults</strong>
@@ -232,7 +240,7 @@
         </section>
         <section class="help-section">
           <strong>While recording</strong>
-          <p>Use the floating controls to pause, resume, mark important moments, or stop. Marks become pause-aware timestamps in the final prompt.</p>
+          <p>Use the floating controls to pause, resume, mark important moments, or stop. A live mic level appears when microphone recording is on. Marks become pause-aware timestamps in the final prompt.</p>
         </section>
         <section class="help-section">
           <strong>Review and handoff</strong>

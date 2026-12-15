@@ -158,6 +158,8 @@ assert.ok(mainRenderer.includes('dictation-progress') && mainRenderer.includes('
 assert.ok(mainRenderer.includes('Important moments:') && mainRenderer.includes('importantMomentsMs'), 'renderer important-moment prompt generation is missing');
 assert.ok(mainRenderer.includes('helpPopoverOpen') && mainRenderer.includes('renderHelpShortcutSummary'), 'renderer quick-help state and shortcut summary are missing');
 assert.ok(mainRenderer.includes('helpCustomizeShortcuts') && mainRenderer.includes('closeCapturePopovers'), 'renderer quick-help/hotkey popover coordination is missing');
+assert.ok(mainRenderer.includes('syncMicMonitor') && mainRenderer.includes('micMonitorWanted'), 'renderer microphone level-monitor lifecycle is missing');
+assert.ok(mainRenderer.includes('getFloatTimeDomainData') && mainRenderer.includes('createAnalyser'), 'renderer microphone level metering is missing');
 
 const mainHtml = fs.readFileSync(path.join(root, 'src/renderer/main/index.html'), 'utf8');
 assert.ok(mainHtml.includes('id="new-snip"'), 'main UI is missing the New snip button');
@@ -180,6 +182,7 @@ assert.ok(mainHtml.includes('id="help-button"') && mainHtml.includes('id="help-p
 assert.ok(mainHtml.includes('id="help-customize-shortcuts"') && mainHtml.includes('id="help-shortcut-summary"'), 'quick help does not expose shortcut discovery/customization');
 assert.ok(mainHtml.includes('Choose WebM once in Capture settings'), 'quick help does not explain how to make WebM the default video format');
 assert.ok((mainHtml.match(/class="persisted-chip"/g) || []).length === 3, 'persisted capture defaults are not clearly labeled');
+assert.ok(mainHtml.includes('id="mic-meter-row"') && mainHtml.includes('id="mic-meter-fill"') && mainHtml.includes('id="mic-meter-status"'), 'main UI is missing the microphone level meter');
 const mainIds = [...mainHtml.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
 assert.strictEqual(new Set(mainIds).size, mainIds.length, 'main UI contains duplicate element IDs');
 
@@ -190,8 +193,10 @@ assert.ok(mainCss.includes('.compact-select { flex: 0 0 auto; width: 112px; heig
 
 const controlHtml = fs.readFileSync(path.join(root, 'src/renderer/control/index.html'), 'utf8');
 assert.ok(controlHtml.includes('id="mark"'), 'recording controls are missing the important-moment mark button');
+assert.ok(controlHtml.includes('id="mic-meter"') && controlHtml.includes('id="mic-meter-fill"'), 'recording controls are missing the live microphone level meter');
 const controlRenderer = fs.readFileSync(path.join(root, 'src/renderer/control/control.js'), 'utf8');
 assert.ok(controlRenderer.includes("action('mark')") && controlRenderer.includes('recording-marked'), 'recording controls do not handle important-moment marking');
+assert.ok(controlRenderer.includes('updateMicMeter') && controlRenderer.includes('data.micLevel'), 'recording controls do not render microphone levels');
 
 const mainProcess = fs.readFileSync(path.join(root, 'src/main/main.js'), 'utf8');
 assert.ok(mainProcess.includes("ipcMain.handle('ui:new-snip'"), 'main process snip capture IPC is missing');
@@ -203,7 +208,7 @@ assert.ok(mainProcess.includes("selectRegionOnScreen(options.mode === 'window' ?
 assert.ok(mainProcess.includes('normalizeSnipCaptureOptions') && mainProcess.includes('fullscreenRegionAtCursor'), 'main process fullscreen/delayed snip support is missing');
 assert.ok(mainProcess.includes('findWindowRegionAtPoint') && mainProcess.includes('VibecorderWindowLookup'), 'main process window snip support is missing');
 assert.ok(mainProcess.includes('HUD_SIZES'), 'main process is missing adaptive HUD size definitions');
-assert.ok(mainProcess.includes('setupExpanded: { width: HUD_WIDTH, height: 536 }') && mainProcess.includes('setupRecoveryExpanded: { width: HUD_WIDTH, height: 600 }'), 'expanded HUD sizes must fit the full capture-settings form');
+assert.ok(mainProcess.includes('setupExpanded: { width: HUD_WIDTH, height: 554 }') && mainProcess.includes('setupRecoveryExpanded: { width: HUD_WIDTH, height: 618 }'), 'expanded HUD sizes must fit the full capture-settings form');
 assert.ok(mainProcess.includes("ipcMain.handle('ui:set-hud-state'"), 'main process adaptive HUD resize IPC is missing');
 assert.ok(mainProcess.includes('helpOpen'), 'main process does not expand the HUD for quick help');
 assert.ok(mainProcess.includes('frame: false'), 'compact HUD must use the custom frameless window shell');
@@ -245,6 +250,8 @@ assert.ok(
   'capture must prefer streamable WebM so interrupted recordings can be recovered before final MP4 conversion',
 );
 assert.ok(recorderRenderer.includes('markRecording') && recorderRenderer.includes("message.command === 'mark'"), 'recorder pause-aware important-moment command is missing');
+assert.ok(recorderRenderer.includes('micAnalyser') && recorderRenderer.includes('micLevel'), 'recorder microphone level reporting is missing');
+assert.ok(recorderRenderer.includes('readMicLevel'), 'recorder microphone level sampling is missing');
 
 const preloadMain = fs.readFileSync(path.join(root, 'src/main/preload-main.js'), 'utf8');
 assert.ok(preloadMain.includes('startNewSnip'), 'main preload does not expose snip capture');

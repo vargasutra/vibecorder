@@ -20,9 +20,9 @@ const CONTROL_HEIGHT = 58;
 const HUD_WIDTH = 380;
 const HUD_SIZES = {
   setup: { width: HUD_WIDTH, height: 240 },
-  setupExpanded: { width: HUD_WIDTH, height: 536 },
+  setupExpanded: { width: HUD_WIDTH, height: 554 },
   setupRecovery: { width: HUD_WIDTH, height: 304 },
-  setupRecoveryExpanded: { width: HUD_WIDTH, height: 600 },
+  setupRecoveryExpanded: { width: HUD_WIDTH, height: 618 },
   video: { width: HUD_WIDTH, height: 512 },
   snip: { width: HUD_WIDTH, height: 560 },
 };

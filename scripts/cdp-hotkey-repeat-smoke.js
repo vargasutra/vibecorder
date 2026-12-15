@@ -179,7 +179,7 @@ async function main() {
         settingsBottom: document.querySelector('.setup-settings').getBoundingClientRect().bottom,
         footerTop: document.querySelector('.hud-footer').getBoundingClientRect().top,
       })`);
-      return state.settingsVisible && state.height === 536 && state.chips === 3 && !state.horizontalOverflow && state.noteBottom <= state.settingsBottom + 1 && state.settingsBottom <= state.footerTop ? state : null;
+      return state.settingsVisible && state.height === 554 && state.chips === 3 && !state.horizontalOverflow && state.noteBottom <= state.settingsBottom + 1 && state.settingsBottom <= state.footerTop ? state : null;
     }, 5000, 100);
     await evaluate(mainConnection, `document.getElementById('toggle-capture-settings').click(); true`);
 
@@ -192,7 +192,7 @@ async function main() {
         persistedChips: document.querySelectorAll('.persisted-chip').length,
         text: document.getElementById('help-popover').textContent,
       })`);
-      return !state.hidden && state.height === 536 && state.shortcutRows === 7 && state.persistedChips === 3 && state.text.includes('Choose WebM once in Capture settings') ? state : null;
+      return !state.hidden && state.height === 554 && state.shortcutRows === 7 && state.persistedChips === 3 && state.text.includes('Choose WebM once in Capture settings') ? state : null;
     }, 5000, 100);
 
     await evaluate(mainConnection, `document.getElementById('help-customize-shortcuts').click(); true`);
@@ -203,7 +203,7 @@ async function main() {
         rows: document.querySelectorAll('.hotkey-row').length,
         height: window.innerHeight,
       })`);
-      return state.helpHidden && !state.hotkeysHidden && state.rows === 7 && state.height === 536 ? state : null;
+      return state.helpHidden && !state.hotkeysHidden && state.rows === 7 && state.height === 554 ? state : null;
     }, 5000, 100);
     await evaluate(mainConnection, `document.getElementById('close-hotkeys').click(); true`);
     await waitFor('hotkeys resumed after quick-help handoff', async () => {
@@ -222,7 +222,7 @@ async function main() {
         rows: document.querySelectorAll('.hotkey-row').length,
         height: window.innerHeight,
       })`);
-      return !state.hidden && state.rows === 7 && state.height === 536 ? state : null;
+      return !state.hidden && state.rows === 7 && state.height === 554 ? state : null;
     }, 5000, 100);
     if (!suspendedState.actions.every((action) => !action.registered)) {
       throw new Error('Global hotkeys were not suspended while the editor was open.');

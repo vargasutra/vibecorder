@@ -25,6 +25,9 @@
     micSelect: document.getElementById('mic-select'),
     enableMic: document.getElementById('enable-mic'),
     refreshMics: document.getElementById('refresh-mics'),
+    micMeterRow: document.getElementById('mic-meter-row'),
+    micMeterFill: document.getElementById('mic-meter-fill'),
+    micMeterStatus: document.getElementById('mic-meter-status'),
     fpsSelect: document.getElementById('fps-select'),
     outputFormatSelect: document.getElementById('output-format-select'),
     snipModeSelect: document.getElementById('snip-mode-select'),
@@ -89,6 +92,10 @@
   let hotkeyCaptureAction = null;
   let hotkeyPopoverOpen = false;
   let helpPopoverOpen = false;
+  let micMonitor = null;
+  let micMonitorStarting = false;
+  let micMonitorRetryPending = false;
+  let micMonitorToken = 0;
 
   function errorText(error) {
     if (!error) return 'Unknown error';
@@ -130,6 +137,7 @@
     elements.setupButton.setAttribute('aria-label', setupTitle);
     elements.footerHint.textContent = currentView === 'setup' ? 'Compact mode' : currentView === 'video' ? 'Video review' : 'Snip review';
     api.setHudState({ view: currentView, settingsOpen: effectiveSettingsOpen, recoveryVisible, hotkeysOpen: hotkeyPopoverOpen, helpOpen: helpPopoverOpen }).catch(() => {});
+    syncMicMonitor();
   }
 
   function setView(view) {
@@ -287,6 +295,7 @@
     } catch (error) {
       setStatus(`Could not enumerate microphones: ${errorText(error)}`, 'error');
     }
+    restartMicMonitor();
   }
 
   async function enableMicrophoneAccess() {
@@ -295,9 +304,116 @@
       stream.getTracks().forEach((track) => track.stop());
       await refreshMicrophones();
       setStatus('Microphone access is available.', 'ok');
+      syncMicMonitor();
     } catch (error) {
       setStatus(`Microphone access failed: ${errorText(error)}. You can still record video and system audio.`, 'error');
     }
+  }
+
+  function setMicMeterState(statusText, mode, coverPercent) {
+    elements.micMeterRow.classList.toggle('mic-live', mode === 'live');
+    elements.micMeterRow.classList.toggle('mic-error', mode === 'error');
+    elements.micMeterStatus.textContent = statusText;
+    elements.micMeterStatus.title = statusText;
+    if (Number.isFinite(coverPercent)) elements.micMeterFill.style.width = `${coverPercent}%`;
+  }
+
+  function micMonitorWanted() {
+    return currentView === 'setup'
+      && settingsOpen
+      && elements.recordMic.checked
+      && !elements.recordMic.disabled
+      && microphoneDevices.length > 0;
+  }
+
+  function stopMicMonitor() {
+    micMonitorToken += 1;
+    if (!micMonitor) {
+      setMicMeterState('Mic off', 'off', 100);
+      return;
+    }
+    const monitor = micMonitor;
+    micMonitor = null;
+    clearInterval(monitor.timerId);
+    monitor.stream.getTracks().forEach((track) => track.stop());
+    if (monitor.audioContext.state !== 'closed') monitor.audioContext.close().catch(() => {});
+    setMicMeterState('Mic off', 'off', 100);
+  }
+
+  async function startMicMonitor() {
+    if (micMonitor) return;
+    if (micMonitorStarting) {
+      micMonitorRetryPending = true;
+      return;
+    }
+    micMonitorStarting = true;
+    micMonitorRetryPending = false;
+    const token = ++micMonitorToken;
+    try {
+      const audioConstraint = {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      };
+      if (elements.micSelect.value) audioConstraint.deviceId = { exact: elements.micSelect.value };
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraint, video: false });
+      if (token !== micMonitorToken || !micMonitorWanted()) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      const audioContext = new AudioContext();
+      await audioContext.resume().catch(() => {});
+      const source = audioContext.createMediaStreamSource(stream);
+      const analyser = audioContext.createAnalyser();
+      analyser.fftSize = 1024;
+      source.connect(analyser);
+      const buffer = new Float32Array(analyser.fftSize);
+      const monitor = {
+        stream,
+        audioContext,
+        analyser,
+        buffer,
+        smoothed: 0,
+        timerId: 0,
+      };
+      micMonitor = monitor;
+      setMicMeterState('Live', 'live');
+
+      const updateMeter = () => {
+        if (micMonitor !== monitor) return;
+        analyser.getFloatTimeDomainData(buffer);
+        let sumSquares = 0;
+        for (let index = 0; index < buffer.length; index += 1) sumSquares += buffer[index] * buffer[index];
+        const rms = Math.sqrt(sumSquares / buffer.length);
+        const level = rms > 0 ? Math.min(1, Math.max(0, (20 * Math.log10(rms) + 60) / 60)) : 0;
+        monitor.smoothed = Math.max(level, monitor.smoothed * 0.82);
+        elements.micMeterFill.style.width = `${Math.round((1 - monitor.smoothed) * 1000) / 10}%`;
+      };
+      updateMeter();
+      monitor.timerId = setInterval(updateMeter, 50);
+    } catch (error) {
+      if (token === micMonitorToken) setMicMeterState('Unavailable', 'error', 100);
+    } finally {
+      micMonitorStarting = false;
+      if (micMonitorRetryPending) {
+        micMonitorRetryPending = false;
+        syncMicMonitor();
+      }
+    }
+  }
+
+  function syncMicMonitor() {
+    if (micMonitorWanted()) startMicMonitor();
+    else stopMicMonitor();
+  }
+
+  function restartMicMonitor() {
+    if (!micMonitor) {
+      syncMicMonitor();
+      return;
+    }
+    stopMicMonitor();
+    syncMicMonitor();
   }
 
   function recordingOptions() {
@@ -802,6 +918,7 @@
   function handleApplicationEvent(event) {
     const { name, data } = event;
     if (name === 'recording-started') {
+      stopMicMonitor();
       setStatus('Recording in progress. Use the floating controls; they are kept out of the captured area when possible.', 'busy');
     } else if (name === 'recording-progress') {
       const elapsed = Math.floor((data.elapsedMs || 0) / 1000);
@@ -1185,6 +1302,8 @@
   elements.outputFormatSelect.addEventListener('change', saveSnipCapturePreferences);
   elements.enableMic.addEventListener('click', enableMicrophoneAccess);
   elements.refreshMics.addEventListener('click', refreshMicrophones);
+  elements.recordMic.addEventListener('change', syncMicMonitor);
+  elements.micSelect.addEventListener('change', restartMicMonitor);
   elements.saveAs.addEventListener('click', saveVideoAs);
   elements.openFolder.addEventListener('click', openVideoFolder);
   elements.copyVideoFile.addEventListener('click', copyVideoFile);

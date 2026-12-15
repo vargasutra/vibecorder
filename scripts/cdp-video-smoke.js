@@ -32,6 +32,34 @@ async function main() {
       `document.readyState === 'complete' && !!document.getElementById('new-recording')`,
     ));
 
+    const micDeviceCount = await evaluate(mainConnection, `navigator.mediaDevices.enumerateDevices().then((devices) => devices.filter((device) => device.kind === 'audioinput').length)`);
+    const micValidation = { devices: micDeviceCount, skipped: micDeviceCount === 0 };
+    if (micDeviceCount > 0) {
+      await evaluate(mainConnection, `document.getElementById('toggle-capture-settings').click(); true`);
+      await waitFor('expanded settings window for mic meter', async () => evaluate(
+        mainConnection,
+        `window.innerHeight === 554 && document.body.classList.contains('settings-open')`,
+      ), 5000, 100);
+      await evaluate(mainConnection, `(()=>{const box=document.getElementById('record-mic');box.checked=true;box.dispatchEvent(new Event('change'));return true})()`);
+      const meterLive = await waitFor('live microphone meter in capture settings', async () => {
+        const state = await evaluate(mainConnection, `({
+          status: document.getElementById('mic-meter-status').textContent,
+          live: document.getElementById('mic-meter-row').classList.contains('mic-live'),
+          width: document.getElementById('mic-meter-fill').style.width,
+        })`);
+        return state.live && state.status === 'Live' && state.width ? state : null;
+      }, 6000, 150);
+      const widthSamples = [];
+      for (let index = 0; index < 4; index += 1) {
+        widthSamples.push(await evaluate(mainConnection, `document.getElementById('mic-meter-fill').style.width`));
+        await delay(500);
+      }
+      micValidation.hudMeterLive = true;
+      micValidation.hudMeterWidthSamples = widthSamples;
+      micValidation.hudMeterUpdating = new Set(widthSamples).size > 1;
+      micValidation.initialWidth = meterLive.width;
+    }
+
     await evaluate(mainConnection, `(()=>{const select=document.getElementById('output-format-select');select.value='${outputFormat}';select.dispatchEvent(new Event('change'));document.getElementById('new-recording').click();return true})()`);
 
     const overlayChoice = await waitFor('selection overlay windows', async () => {
@@ -110,6 +138,23 @@ async function main() {
     })`);
     if (controlLayout.barScrollWidth > controlLayout.innerWidth || controlLayout.markRight > controlLayout.innerWidth || controlLayout.stopRight > controlLayout.innerWidth) {
       throw new Error(`Recording controls overflow their window: ${JSON.stringify(controlLayout)}`);
+    }
+
+    if (micDeviceCount > 0) {
+      const controlMeter = await waitFor('control bar live microphone level', async () => {
+        const state = await evaluate(controlConnection, `({
+          hidden: document.getElementById('mic-meter').classList.contains('hidden'),
+          level: document.getElementById('mic-meter-fill').dataset.level,
+          width: document.getElementById('mic-meter-fill').style.width,
+        })`);
+        return !state.hidden && state.level !== '' && Number.isFinite(Number(state.level)) ? state : null;
+      }, 6000, 150);
+      micValidation.controlMeterLevel = Number(controlMeter.level);
+      micValidation.controlMeterWidth = controlMeter.width;
+      micValidation.hudMeterStoppedDuringRecording = await evaluate(
+        mainConnection,
+        `document.getElementById('mic-meter-status').textContent`,
+      ) === 'Mic off';
     }
     await delay(800);
     await evaluate(controlConnection, `document.getElementById('mark').click(); true`);
@@ -201,6 +246,13 @@ async function main() {
       `document.readyState === 'complete' && !!document.getElementById('stop')`,
     ));
     await delay(1000);
+    if (micDeviceCount > 0) {
+      const miclessMeter = await evaluate(repeatedControlConnection, `({
+        hidden: document.getElementById('mic-meter').classList.contains('hidden'),
+        level: document.getElementById('mic-meter-fill').dataset.level || '',
+      })`);
+      micValidation.hiddenWithoutMicrophone = miclessMeter.hidden && miclessMeter.level === '';
+    }
     await evaluate(repeatedControlConnection, `document.getElementById('stop').click(); true`);
 
     const repeatedVideoState = await waitFor('repeated video review UI', async () => {
@@ -227,6 +279,7 @@ async function main() {
       copyPrompt: true,
       controlLayout,
       importantMoments,
+      micValidation,
       display: {
         id: overlayChoice.config.display.id,
         bounds: overlayChoice.config.display.bounds,

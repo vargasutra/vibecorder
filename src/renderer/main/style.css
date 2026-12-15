@@ -545,6 +545,55 @@ body.settings-open .setup-settings { display: flex; }
 
 .control-row { display: flex; gap: 6px; }
 
+.mic-meter-row {
+  flex: 0 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 16px;
+}
+
+.mic-meter-label {
+  flex: 0 0 auto;
+  color: var(--text-faint);
+  font-size: 9.6px;
+}
+
+.mic-meter-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 7px;
+  border: 1px solid rgba(255,255,255,.07);
+  border-radius: 999px;
+  background: linear-gradient(90deg, #15803d 0%, #22c55e 45%, #eab308 78%, #ef4444 100%);
+  overflow: hidden;
+}
+
+.mic-meter-fill {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  background: rgba(9,11,17,.93);
+  transition: width 70ms linear;
+}
+
+.mic-meter-status {
+  flex: 0 0 auto;
+  min-width: 42px;
+  color: var(--text-faint);
+  font-size: 9.2px;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mic-meter-row.mic-live .mic-meter-status { color: #86efac; }
+.mic-meter-row.mic-error .mic-meter-status { color: #fca5a5; }
+
 .hud-select {
   flex: 1;
   min-width: 0;

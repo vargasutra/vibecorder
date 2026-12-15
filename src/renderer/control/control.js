@@ -6,6 +6,8 @@
   const pauseButton = document.getElementById('pause');
   const markButton = document.getElementById('mark');
   const stopButton = document.getElementById('stop');
+  const micMeter = document.getElementById('mic-meter');
+  const micMeterFill = document.getElementById('mic-meter-fill');
   let recordingState = 'recording';
   let importantMarkCount = 0;
 
@@ -44,11 +46,25 @@
     window.vibecorderControl.action('stop');
   });
 
+  function updateMicMeter(level) {
+    if (typeof level === 'number' && Number.isFinite(level)) {
+      micMeter.classList.remove('hidden');
+      const clamped = Math.max(0, Math.min(1, level));
+      micMeterFill.style.width = `${Math.round((1 - clamped) * 1000) / 10}%`;
+      micMeterFill.dataset.level = String(Math.round(clamped * 1000) / 1000);
+    } else if (level === null) {
+      micMeter.classList.add('hidden');
+      micMeterFill.style.width = '100%';
+      micMeterFill.dataset.level = '';
+    }
+  }
+
   window.vibecorderControl.onEvent(({ name, data }) => {
     if (name === 'recording-progress') {
       recordingState = data.state || recordingState;
       if (Number.isFinite(data.markCount)) importantMarkCount = data.markCount;
       timer.dataset.ms = String(data.elapsedMs || 0);
+      updateMicMeter(data.micLevel);
       updateUi(data.elapsedMs || 0);
     } else if (name === 'recording-marked') {
       if (Number.isFinite(data.count)) importantMarkCount = data.count;

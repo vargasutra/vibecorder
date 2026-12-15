@@ -13,7 +13,12 @@
     <button id="mark" type="button" title="Mark an important moment">Mark</button>
     <button id="stop" type="button">Stop</button>
   </div>
-  <div id="state">Recording</div>
+  <div id="state-row">
+    <div id="state">Recording</div>
+    <div id="mic-meter" class="hidden" title="Live microphone input level">
+      <div id="mic-meter-fill"></div>
+    </div>
+  </div>
   <script src="control.js"></script>
 </body>
 </html>

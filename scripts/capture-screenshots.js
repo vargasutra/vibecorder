@@ -71,7 +71,7 @@ async function main() {
   await capture(mainConnection, '01-compact-setup.png');
 
   await evaluate(mainConnection, `document.getElementById('toggle-capture-settings').click(); true`);
-  await waitFor('expanded settings', async () => evaluate(mainConnection, `window.innerHeight === 536 && document.body.classList.contains('settings-open')`));
+  await waitFor('expanded settings', async () => evaluate(mainConnection, `window.innerHeight === 554 && document.body.classList.contains('settings-open')`));
   await delay(250);
   await capture(mainConnection, '02-capture-settings.png');
 

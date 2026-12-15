@@ -115,18 +115,27 @@
     }
 
     if (!audioStreams.length) {
-      return { audioTrack: null, audioContext: null, microphoneStream: null };
+      return { audioTrack: null, audioContext: null, microphoneStream: null, micAnalyser: null };
     }
 
     const audioContext = new AudioContext();
     await audioContext.resume().catch(() => {});
     const destination = audioContext.createMediaStreamDestination();
+    const sources = [];
     for (const entry of audioStreams) {
       const source = audioContext.createMediaStreamSource(entry.stream);
       source.connect(destination);
+      sources.push({ label: entry.label, source });
+    }
+    let micAnalyser = null;
+    const micEntry = sources.find((entry) => entry.label === 'microphone');
+    if (micEntry) {
+      micAnalyser = audioContext.createAnalyser();
+      micAnalyser.fftSize = 1024;
+      micEntry.source.connect(micAnalyser);
     }
     const audioTrack = destination.stream.getAudioTracks()[0] || null;
-    return { audioTrack, audioContext, microphoneStream };
+    return { audioTrack, audioContext, microphoneStream, micAnalyser };
   }
 
   function computeIntersection(region, bounds) {
@@ -167,10 +176,23 @@
     return Math.max(0, Math.round(now - state.startedAt - state.pausedTotalMs));
   }
 
+  function readMicLevel(state) {
+    if (!state.micAnalyser || !state.micLevelBuffer) return null;
+    state.micAnalyser.getFloatTimeDomainData(state.micLevelBuffer);
+    let sumSquares = 0;
+    for (let index = 0; index < state.micLevelBuffer.length; index += 1) {
+      sumSquares += state.micLevelBuffer[index] * state.micLevelBuffer[index];
+    }
+    const rms = Math.sqrt(sumSquares / state.micLevelBuffer.length);
+    if (!rms) return 0;
+    return Math.min(1, Math.max(0, (20 * Math.log10(rms) + 60) / 60));
+  }
+
   function sendProgress(state) {
     bridge.sendEvent(state.sessionId, 'progress', {
       elapsedMs: elapsedMs(state),
       state: state.pausedAt ? 'paused' : 'recording',
+      micLevel: readMicLevel(state),
     });
   }
 
@@ -225,6 +247,8 @@
         recorder: null,
         audioContext: null,
         microphoneStream: null,
+        micAnalyser: null,
+        micLevelBuffer: null,
         drawTimer: null,
         progressTimer: null,
         startedAt: 0,
@@ -243,6 +267,8 @@
       const mixed = await createMixedAudioTrack(captures, payload.options, warnings);
       state.audioContext = mixed.audioContext;
       state.microphoneStream = mixed.microphoneStream;
+      state.micAnalyser = mixed.micAnalyser;
+      state.micLevelBuffer = mixed.micAnalyser ? new Float32Array(mixed.micAnalyser.fftSize) : null;
       if (mixed.audioTrack) outputStream.addTrack(mixed.audioTrack);
 
       const mimeType = chooseMimeType();
@@ -270,7 +296,7 @@
       active = state;
       recorder.start(1000);
       state.startedAt = performance.now();
-      state.progressTimer = setInterval(() => sendProgress(state), 500);
+      state.progressTimer = setInterval(() => sendProgress(state), 250);
       sendProgress(state);
 
       return {
