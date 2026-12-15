@@ -99,9 +99,11 @@ Declined by the owner: waiting on a timer slows down the capture workflow. The e
 
 Declined by the owner: the current recordings already serve the workflow well, and the owner prefers keeping Vibecorder super simple. Note for any future reconsideration: cursor highlighting alone is feasible with pure Electron, but click/key indicators require a native global-input-hook dependency and raise privacy concerns (displaying typed keys), which is a large complexity cost for this app.
 
-### 12. Prompt templates
+### 12. Prompt templates — partially implemented
 
-Add selectable prompt templates for common use cases:
+The owner's primary need behind this item is implemented: a persisted **Handoff** mode toggle in the review panel switches the generated prompt between **Local agent** (includes the local capture file path for agents that can read the machine) and **Cloud chat** (omits the path and instead states the capture is being provided as a separate attachment in the conversation). Both video and snip prompts adapt, and the choice is auto-saved.
+
+Still open if the owner wants it: selectable prompt templates for common use cases:
 
 - Bug report
 - Feature request

@@ -972,6 +972,48 @@ body.mode-snip .prompt-card:not(.hidden) { display: flex; }
   gap: 7px;
 }
 
+.handoff-mode-row {
+  flex: 0 0 24px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.handoff-mode-label {
+  flex: 0 0 auto;
+  color: var(--text-faint);
+  font-size: 9.6px;
+}
+
+.handoff-mode-group {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 2px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: rgba(0,0,0,.22);
+}
+
+.handoff-mode-btn {
+  height: 18px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-faint);
+  font-size: 9.6px;
+  font-weight: 650;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.handoff-mode-btn:hover { color: var(--text-secondary); }
+.handoff-mode-btn.active {
+  background: rgba(59,130,246,.2);
+  color: #bfdbfe;
+}
+
 .agent-bundle-btn {
   border: 1px solid rgba(96,165,250,.26);
   border-radius: 10px;

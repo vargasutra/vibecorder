@@ -161,6 +161,8 @@ assert.ok(mainRenderer.includes('helpCustomizeShortcuts') && mainRenderer.includ
 assert.ok(mainRenderer.includes('syncMicMonitor') && mainRenderer.includes('micMonitorWanted'), 'renderer microphone level-monitor lifecycle is missing');
 assert.ok(mainRenderer.includes('getFloatTimeDomainData') && mainRenderer.includes('createAnalyser'), 'renderer microphone level metering is missing');
 assert.ok(mainRenderer.includes('dictationMeterFill') && mainRenderer.includes('smoothedLevel'), 'renderer dictation level metering is missing');
+assert.ok(mainRenderer.includes('handoffMode') && mainRenderer.includes('vibecorder.handoffMode'), 'renderer handoff mode persistence is missing');
+assert.ok(mainRenderer.includes('separate attachment in this chat'), 'cloud handoff prompt wording is missing');
 
 const mainHtml = fs.readFileSync(path.join(root, 'src/renderer/main/index.html'), 'utf8');
 assert.ok(mainHtml.includes('id="new-snip"'), 'main UI is missing the New snip button');
@@ -182,7 +184,8 @@ assert.ok(mainHtml.includes('id="output-format-select"') && mainHtml.includes('v
 assert.ok(mainHtml.includes('id="help-button"') && mainHtml.includes('id="help-popover"'), 'main UI is missing the quick-help affordance');
 assert.ok(mainHtml.includes('id="help-customize-shortcuts"') && mainHtml.includes('id="help-shortcut-summary"'), 'quick help does not expose shortcut discovery/customization');
 assert.ok(mainHtml.includes('Choose WebM once in Capture settings'), 'quick help does not explain how to make WebM the default video format');
-assert.ok((mainHtml.match(/class="persisted-chip"/g) || []).length === 3, 'persisted capture defaults are not clearly labeled');
+assert.ok((mainHtml.match(/class="persisted-chip"/g) || []).length === 4, 'persisted capture defaults are not clearly labeled');
+assert.ok(mainHtml.includes('id="handoff-local"') && mainHtml.includes('id="handoff-cloud"'), 'main UI is missing the local/cloud handoff mode selector');
 assert.ok(mainHtml.includes('id="mic-meter-row"') && mainHtml.includes('id="mic-meter-fill"') && mainHtml.includes('id="mic-meter-status"'), 'main UI is missing the microphone level meter');
 assert.ok(mainHtml.includes('id="dictation-meter"') && mainHtml.includes('id="dictation-meter-fill"'), 'main UI is missing the live dictation level meter');
 const mainIds = [...mainHtml.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);

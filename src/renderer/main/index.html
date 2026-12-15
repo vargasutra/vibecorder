@@ -204,6 +204,15 @@
           </details>
         </section>
 
+        <div class="handoff-mode-row">
+          <span class="handoff-mode-label">Handoff</span>
+          <div class="handoff-mode-group" role="group" aria-label="Handoff mode">
+            <button type="button" id="handoff-local" class="handoff-mode-btn" title="Prompt includes the local file path for agents that can read this machine">Local agent</button>
+            <button type="button" id="handoff-cloud" class="handoff-mode-btn" title="Prompt omits the file path and says you will attach the file in the chat">Cloud chat</button>
+          </div>
+          <span class="persisted-chip">Auto-saved</span>
+        </div>
+
         <div class="handoff-actions">
           <button type="button" id="agent-bundle" class="agent-bundle-btn" disabled>Agent bundle</button>
           <button type="button" id="copy-prompt" class="copy-prompt-btn" disabled>
@@ -247,7 +256,7 @@
         </section>
         <section class="help-section">
           <strong>Review and handoff</strong>
-          <p>Preview the capture, dictate or type instructions, then copy the agent prompt or create an agent bundle. Attach or paste the video/PNG separately when your chat requires it.</p>
+          <p>Preview the capture, dictate or type instructions, then copy the agent prompt or create an agent bundle. Use the Handoff toggle to choose Local agent (prompt includes the file path) or Cloud chat (prompt says you will attach the file instead).</p>
         </section>
         <section class="help-section">
           <strong>Current shortcuts</strong>

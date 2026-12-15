@@ -74,6 +74,8 @@
     promptPreview: document.getElementById('prompt-preview'),
     copyPrompt: document.getElementById('copy-prompt'),
     agentBundle: document.getElementById('agent-bundle'),
+    handoffLocal: document.getElementById('handoff-local'),
+    handoffCloud: document.getElementById('handoff-cloud'),
   };
 
   let currentRecording = null;
@@ -83,6 +85,7 @@
   let settingsOpen = false;
   let microphoneDevices = [];
   let dictation = null;
+  let handoffMode = 'local';
   let transcriptionInProgress = false;
   let lastFailedDictationPath = null;
   let recoveryState = null;
@@ -447,6 +450,25 @@
     } catch (_error) {}
   }
 
+  function loadHandoffModePreference() {
+    try {
+      const saved = window.localStorage.getItem('vibecorder.handoffMode');
+      handoffMode = saved === 'cloud' ? 'cloud' : 'local';
+    } catch (_error) {
+      handoffMode = 'local';
+    }
+  }
+
+  function setHandoffMode(mode) {
+    handoffMode = mode === 'cloud' ? 'cloud' : 'local';
+    elements.handoffLocal.classList.toggle('active', handoffMode === 'local');
+    elements.handoffCloud.classList.toggle('active', handoffMode === 'cloud');
+    try {
+      window.localStorage.setItem('vibecorder.handoffMode', handoffMode);
+    } catch (_error) {}
+    updatePromptPreview();
+  }
+
   function snipCaptureOptions() {
     return {
       mode: elements.snipModeSelect.value,
@@ -661,6 +683,20 @@
     const importantMomentsLine = importantMomentsMs.length
       ? `Important moments: ${importantMomentsMs.map((value) => formatTimestamp(value)).join(', ')}`
       : null;
+    if (handoffMode === 'cloud') {
+      return [
+        'I recorded a Windows desktop region to provide visual context for this request. I am providing the video file as a separate attachment in this chat.',
+        '',
+        `Video format: ${videoFormat}`,
+        `Recording duration: ${duration}`,
+        ...(importantMomentsLine ? [importantMomentsLine] : []),
+        '',
+        'Important attachment note: the video is only available to you if you can see an attached or pasted video file in this conversation. If no video is attached, ask me to provide it instead of guessing what it shows.',
+        '',
+        'Instructions:',
+        instructions,
+      ].join('\n');
+    }
     return [
       'I recorded a Windows desktop region to provide visual context for this request.',
       '',
@@ -680,6 +716,18 @@
     const imagePath = currentSnip && currentSnip.imagePath ? currentSnip.imagePath : '(no saved PNG path available yet)';
     const dimensions = currentSnip && currentSnip.width && currentSnip.height ? `${currentSnip.width} × ${currentSnip.height} pixels` : 'unknown dimensions';
 
+    if (handoffMode === 'cloud') {
+      return [
+        'I captured a Windows desktop screenshot to provide visual context for this request. I am providing the PNG image as a separate attachment or pasted image in this chat.',
+        '',
+        `Image dimensions: ${dimensions}`,
+        '',
+        'Important attachment note: the screenshot is only available to you if you can see an attached or pasted image in this conversation. If no image is attached, ask me to provide it instead of guessing what it shows.',
+        '',
+        'Instructions:',
+        instructions,
+      ].join('\n');
+    }
     return [
       'I captured a Windows desktop screenshot to provide visual context for this request.',
       '',
@@ -1335,12 +1383,16 @@
   elements.retryTranscription.addEventListener('click', retryTranscription);
   elements.copyPrompt.addEventListener('click', copyPrompt);
   elements.agentBundle.addEventListener('click', createAgentBundle);
+  elements.handoffLocal.addEventListener('click', () => setHandoffMode('local'));
+  elements.handoffCloud.addEventListener('click', () => setHandoffMode('cloud'));
   elements.instructions.addEventListener('input', updatePromptPreview);
   navigator.mediaDevices && navigator.mediaDevices.addEventListener && navigator.mediaDevices.addEventListener('devicechange', refreshMicrophones);
   api.onEvent(handleApplicationEvent);
 
   loadSettingsOpenPreference();
   loadSnipCapturePreferences();
+  loadHandoffModePreference();
+  setHandoffMode(handoffMode);
   api.getRecoveryState()
     .then(updateRecoveryState)
     .catch(() => syncHudState());

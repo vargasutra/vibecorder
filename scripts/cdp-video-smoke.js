@@ -225,6 +225,34 @@ async function main() {
       return text.includes('Windows desktop region') && text.includes(domState.path);
     }, 5000, 150);
 
+    const handoffValidation = await evaluate(mainConnection, `(() => {
+      const localPrompt = document.getElementById('prompt-preview').value;
+      document.getElementById('handoff-cloud').click();
+      const cloudPrompt = document.getElementById('prompt-preview').value;
+      const cloudActive = document.getElementById('handoff-cloud').classList.contains('active');
+      const localActiveInCloudMode = document.getElementById('handoff-local').classList.contains('active');
+      document.getElementById('handoff-local').click();
+      const restoredPrompt = document.getElementById('prompt-preview').value;
+      return {
+        localHasPath: localPrompt.includes(document.getElementById('video-path').textContent),
+        cloudOmitsPath: !cloudPrompt.includes(document.getElementById('video-path').textContent),
+        cloudExplainsAttachment: cloudPrompt.includes('separate attachment in this chat'),
+        cloudKeepsDuration: cloudPrompt.includes('Recording duration:'),
+        cloudKeepsMoments: cloudPrompt.includes('Important moments:'),
+        cloudActive,
+        localActiveInCloudMode,
+        restoredToLocal: restoredPrompt === localPrompt,
+        persisted: window.localStorage.getItem('vibecorder.handoffMode'),
+      };
+    })()`);
+    if (!handoffValidation.localHasPath || !handoffValidation.cloudOmitsPath || !handoffValidation.cloudExplainsAttachment || !handoffValidation.cloudKeepsDuration || !handoffValidation.cloudKeepsMoments || !handoffValidation.cloudActive || handoffValidation.localActiveInCloudMode || !handoffValidation.restoredToLocal || handoffValidation.persisted !== 'local') {
+      throw new Error(`Handoff mode validation failed: ${JSON.stringify(handoffValidation)}`);
+    }
+    const reviewLayout = await evaluate(mainConnection, `({
+      panelOverflow: document.querySelector('.review-panel').scrollHeight - document.querySelector('.review-panel').clientHeight,
+      handoffVisible: document.querySelector('.handoff-mode-row').getBoundingClientRect().height > 0,
+    })`);
+
     const repeatState = await evaluate(mainConnection, 'window.vibecorder.getRepeatState()');
     if (!repeatState.available || repeatState.type !== 'video') {
       throw new Error(`Video repeat state was not exposed after recording: ${JSON.stringify(repeatState)}`);
@@ -280,6 +308,8 @@ async function main() {
       controlLayout,
       importantMoments,
       micValidation,
+      handoffValidation,
+      reviewLayout,
       display: {
         id: overlayChoice.config.display.id,
         bounds: overlayChoice.config.display.bounds,

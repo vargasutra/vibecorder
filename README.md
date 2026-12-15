@@ -58,8 +58,9 @@ The bundled ONNX Whisper files come from `Xenova/whisper-tiny.en` and are licens
 9. Use **Save copy as…** to rename the capture or choose a different folder without overwriting the automatic backup, **Open folder** to locate the capture, **Copy video file** to copy the actual MP4, or **Copy image** to place a snip back on the clipboard. For snips, **Annotate** opens a large editor for resolution-independent markup before copying or saving.
 10. Click **Dictate** and speak. Click **Stop** when finished. Release builds include the quantized Whisper model; if a source/custom model must be downloaded instead, the dictation status shows model-preparation progress.
 11. Edit the transcribed text manually. If transcription fails, the WAV remains saved and **Retry transcription** is available.
-12. Optionally open **Preview final prompt**, review the generated text, and click **Copy Agent Prompt**. Use **Agent bundle** to export a timestamped folder and zip containing the capture, prompt, instructions, metadata, and extracted video frames when available.
-13. Paste the text into an agent chat. If the chat supports attachments, attach or paste the MP4/PNG separately or upload the exported bundle zip. The prompt intentionally states that pasted text does **not** upload or transfer the capture by itself.
+12. Choose how you are handing off with the **Handoff** toggle: **Local agent** keeps the file path in the prompt for agents that can read this machine (such as a local CLI agent), while **Cloud chat** removes the path and instead tells the agent you are attaching the capture in the conversation. The choice is remembered automatically.
+13. Optionally open **Preview final prompt**, review the generated text, and click **Copy Agent Prompt**. Use **Agent bundle** to export a timestamped folder and zip containing the capture, prompt, instructions, metadata, and extracted video frames when available.
+14. Paste the text into an agent chat. If the chat supports attachments, attach or paste the MP4/PNG separately or upload the exported bundle zip. The prompt intentionally states that pasted text does **not** upload or transfer the capture by itself.
 
 ## Error-handling behavior
 

@@ -107,7 +107,8 @@ This document describes the features currently implemented in Vibecorder.
 
 ## Agent prompt handoff
 
-- Automatically generated prompt preview combines the user's instructions with the local MP4 or PNG path.
+- Automatically generated prompt preview combines the user's instructions with the capture evidence.
+- A persisted **Handoff** mode toggle in the review panel selects how the prompt references evidence: **Local agent** mode includes the local MP4/PNG file path for agents that can read this machine, while **Cloud chat** mode omits the path and instead states that the user is providing the capture as a separate attachment in the chat.
 - Video prompts explicitly state that copying/pasting text does not upload, transfer, or attach the video by itself.
 - Screenshot prompts explicitly state that copying/pasting text does not upload, transfer, or attach the screenshot by itself.
 - Clipboard copy is validated so empty prompts are not copied.
