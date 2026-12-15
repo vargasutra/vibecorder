@@ -101,7 +101,7 @@ Declined by the owner: the current recordings already serve the workflow well, a
 
 ### 12. Prompt templates — partially implemented
 
-The owner's primary need behind this item is implemented: a persisted **Handoff** mode toggle in the review panel switches the generated prompt between **Local agent** (includes the local capture file path for agents that can read the machine) and **Cloud chat** (omits the path and instead states the capture is being provided as a separate attachment in the conversation). Both video and snip prompts adapt, and the choice is auto-saved.
+The owner's primary need behind this item is implemented and since expanded into a full handoff redesign: a persisted **Handoff** mode toggle switches the prompt between **Local agent** (includes the capture file path) and **Cloud chat** (omits the path, states the capture arrives as a separate attachment). **Copy Agent Prompt** is a one-click handoff: for snips it copies prompt text and the PNG image in a single multi-format clipboard write; for videos the text references the agent-consumable WebM path in local mode. The secondary handoff button adapts to the evidence type — **Copy dictation** for snips, **Zip bundle** for videos — and zip creation copies the zip itself to the clipboard.
 
 Still open if the owner wants it: selectable prompt templates for common use cases:
 

@@ -197,7 +197,7 @@ async function main() {
         innerWidth: window.innerWidth,
         innerHeight: window.innerHeight,
       })`);
-      return !state.hidden && state.path.endsWith(expectedExtension) && state.src && state.modeVideo ? state : null;
+      return !state.hidden && state.path.endsWith(expectedExtension) && state.src && state.modeVideo && state.innerWidth === 380 && state.innerHeight === 512 ? state : null;
     }, 20000, 250);
 
     if (!fs.existsSync(domState.path)) throw new Error(`Video file does not exist: ${domState.path}`);
@@ -252,6 +252,25 @@ async function main() {
       panelOverflow: document.querySelector('.review-panel').scrollHeight - document.querySelector('.review-panel').clientHeight,
       handoffVisible: document.querySelector('.handoff-mode-row').getBoundingClientRect().height > 0,
     })`);
+
+    const handoffButtons = await evaluate(mainConnection, `({
+      zipVisible: !document.getElementById('agent-bundle').classList.contains('hidden') && !document.getElementById('agent-bundle').disabled,
+      dictationHidden: document.getElementById('copy-dictation').classList.contains('hidden'),
+    })`);
+    if (!handoffButtons.zipVisible || !handoffButtons.dictationHidden) {
+      throw new Error(`Video handoff buttons are wrong: ${JSON.stringify(handoffButtons)}`);
+    }
+    await evaluate(mainConnection, `document.getElementById('agent-bundle').click(); true`);
+    const bundleStatus = await waitFor('zip bundle clipboard copy', () => {
+      const text = runPowerShell('Add-Type -AssemblyName System.Windows.Forms; $files = [System.Windows.Forms.Clipboard]::GetFileDropList(); if ($files -and $files.Count -gt 0) { $files[0] } else { \"\" }');
+      return text.toLowerCase().endsWith('.zip') && fs.existsSync(text.trim()) ? text.trim() : null;
+    }, 25000, 300);
+    const bundleStatusText = await evaluate(mainConnection, `document.getElementById('status').textContent`);
+    if (!bundleStatusText.includes('copied to the clipboard')) {
+      throw new Error(`Zip bundle status did not report clipboard copy: ${bundleStatusText}`);
+    }
+    try { fs.unlinkSync(bundleStatus); } catch (_error) {}
+    try { fs.rmSync(bundleStatus.replace(/\.zip$/, ''), { recursive: true, force: true }); } catch (_error) {}
 
     const repeatState = await evaluate(mainConnection, 'window.vibecorder.getRepeatState()');
     if (!repeatState.available || repeatState.type !== 'video') {

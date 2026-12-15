@@ -67,8 +67,8 @@ This document describes the features currently implemented in Vibecorder.
 - Streamable WebM capture is preferred so incomplete recordings retain usable incremental data after a crash.
 - MP4 capture remains a fallback when WebM capture is unavailable.
 - Normal captures are automatically converted to final H.264/AAC MP4 files through bundled `ffmpeg` when MP4 output is selected.
-- Optional WebM output can be selected instead of MP4, or **Both** can auto-save same-timestamp MP4 and WebM copies. WebM captures use the streamable recording directly when available and ffmpeg conversion for fallback MP4 captures.
-- Video prompts, file copying, save-copy behavior, preview, and agent bundles adapt to the primary output extension; bundles can include the secondary WebM when Both is selected.
+- WebM is the default output format because desktop agents can ingest WebM directly but not MP4; MP4 and **Both** remain explicit opt-in choices. **Both** auto-saves same-timestamp MP4 and WebM copies. WebM captures use the streamable recording directly when available and ffmpeg conversion for fallback MP4 captures.
+- Video prompts prefer the `.webm` path whenever a WebM exists (with the MP4 mentioned as an additional path under Both), since the prompt's consumer is an agent. File copying, save-copy behavior, preview, and agent bundles adapt to the available outputs; bundles can include the secondary WebM when Both is selected.
 - Recording chunks are written continuously to disk instead of being held only in memory, with each chunk explicitly flushed for crash durability.
 - Temporary capture files are retained when conversion or automatic saving fails.
 - Retry action is available for failed MP4 conversion.
@@ -108,16 +108,18 @@ This document describes the features currently implemented in Vibecorder.
 ## Agent prompt handoff
 
 - Automatically generated prompt preview combines the user's instructions with the capture evidence.
-- A persisted **Handoff** mode toggle in the review panel selects how the prompt references evidence: **Local agent** mode includes the local MP4/PNG file path for agents that can read this machine, while **Cloud chat** mode omits the path and instead states that the user is providing the capture as a separate attachment in the chat.
+- **Copy Agent Prompt is the one-click handoff**: for snips it writes the prompt text and the PNG image to the clipboard in a single multi-format write, so one paste into a supporting chat delivers both. For videos it copies the prompt text; the video itself is provided through the WebM path (local), Zip bundle, or Copy video file.
+- A persisted **Handoff** mode toggle in the review panel selects how the prompt references evidence: **Local agent** mode includes the local WebM/PNG file path for agents that can read this machine, while **Cloud chat** mode omits the path and instead states that the user is providing the capture as a separate attachment in the chat.
+- The secondary handoff button adapts to the evidence type: snips offer **Copy dictation** (only the user's raw instructions text), while videos offer **Zip bundle** because agents cannot watch loose video files but can consume extracted frames or a packaged archive.
 - Video prompts explicitly state that copying/pasting text does not upload, transfer, or attach the video by itself.
 - Screenshot prompts explicitly state that copying/pasting text does not upload, transfer, or attach the screenshot by itself.
 - Clipboard copy is validated so empty prompts are not copied.
-- Designed for agent chats where the user pastes text first and attaches or pastes the capture separately when supported.
+- **Copy image** and **Copy video file** remain available in the media cards as backups when a target app mishandles the combined clipboard write.
 
 ## Capture handoff and agent bundles
 
-- **Copy video file** writes the finalized MP4 to the Windows file-drop clipboard so it can be pasted into Explorer or compatible chat/file tools.
-- **Agent bundle** creates a timestamped export folder plus a sibling zip archive under `Documents\Vibecorder Agent Bundles`.
+- **Copy video file** writes the finalized video (WebM preferred when available) to the Windows file-drop clipboard so it can be pasted into Explorer or compatible chat/file tools.
+- **Zip bundle** creates a timestamped export folder plus a sibling zip archive under `Documents\Vibecorder Agent Bundles`, then copies the zip itself to the file-drop clipboard so it can be pasted directly into a chat or Explorer.
 - Bundles include the final capture, generated `prompt.md`, raw `instructions.txt`, metadata JSON with important-moment timestamps where applicable, and first/middle/last extracted PNG frames for videos.
 - Bundle export uses the currently edited prompt/instructions so manual corrections are included.
 - Bundle creation is quiet: no Explorer window is opened, and the completion status names the bundle location so the HUD never loses focus unexpectedly.

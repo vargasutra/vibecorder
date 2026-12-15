@@ -49,7 +49,7 @@ The bundled ONNX Whisper files come from `Xenova/whisper-tiny.en` and are licens
 
 1. Open Vibecorder. The compact HUD starts as a small capture strip; expand **Capture settings** only when you need microphone, system-audio, or frame-rate options. Click the **?** button in the title bar for in-app quick help, current shortcuts, and direct access to shortcut customization.
 2. Optionally expand **Capture settings** and enable microphone and/or system audio. These choices are independent of post-capture dictation. When the microphone is enabled, a live **Mic level** meter appears so you can speak and confirm input before recording; the floating recording controls show the same live level while capturing, and a live level strip appears while dictating your prompt.
-3. Choose a microphone, frame rate, and video output format: MP4, WebM, or Both. MP4 remains the compatibility-oriented factory default; WebM can be useful in browser or AI-video pipelines. The selected video format is remembered automatically, so choosing WebM once makes it the default for future recordings.
+3. Choose a microphone, frame rate, and video output format: WebM, MP4, or Both. WebM is the default because desktop agents can ingest WebM directly but not MP4; pick MP4 or Both only when you need them for human-oriented workflows. The selected video format is remembered automatically.
 4. Click **New recording** for video or **New snip** for a screenshot. After a successful capture, **Repeat last capture** can reuse the same capture type and rectangle without dragging again.
 5. Choose the snip mode in **Capture settings**: Rectangle, Window, or Full screen, with an optional 3/5/10-second preparation delay. Rectangle snips use the normal drag overlay; window snips capture the clicked visible window; fullscreen snips capture the monitor under the cursor. Cross-monitor rectangles are supported for video; screenshots are captured from one physical monitor at a time.
 6. Use the keyboard button in the title bar to configure global shortcuts. Defaults are Ctrl+Shift+R for recording, Ctrl+Shift+S for snips, Ctrl+Shift+X for repeat, Ctrl+Shift+P for pause/resume, Ctrl+Shift+M for important moments, and Ctrl+Shift+O for stop. Shortcuts can be changed, cleared individually, or reset to defaults; they are suspended while being edited.
@@ -59,8 +59,8 @@ The bundled ONNX Whisper files come from `Xenova/whisper-tiny.en` and are licens
 10. Click **Dictate** and speak. Click **Stop** when finished. Release builds include the quantized Whisper model; if a source/custom model must be downloaded instead, the dictation status shows model-preparation progress.
 11. Edit the transcribed text manually. If transcription fails, the WAV remains saved and **Retry transcription** is available.
 12. Choose how you are handing off with the **Handoff** toggle: **Local agent** keeps the file path in the prompt for agents that can read this machine (such as a local CLI agent), while **Cloud chat** removes the path and instead tells the agent you are attaching the capture in the conversation. The choice is remembered automatically.
-13. Optionally open **Preview final prompt**, review the generated text, and click **Copy Agent Prompt**. Use **Agent bundle** to export a timestamped folder and zip containing the capture, prompt, instructions, metadata, and extracted video frames when available.
-14. Paste the text into an agent chat. If the chat supports attachments, attach or paste the MP4/PNG separately or upload the exported bundle zip. The prompt intentionally states that pasted text does **not** upload or transfer the capture by itself.
+13. Optionally open **Preview final prompt**, review the generated text, and click **Copy Agent Prompt** — the one-click handoff. For snips it copies the prompt text and the PNG image in a single clipboard write, so one paste into a supporting chat delivers both. For videos it copies the prompt text; in local mode the agent reads the video from the referenced WebM path itself.
+14. The secondary handoff button adapts to the capture: snips offer **Copy dictation** (only your raw instructions), while videos offer **Zip bundle**, which exports a timestamped folder and zip with the capture, prompt, instructions, metadata, and extracted frames — and copies the zip itself to the clipboard for direct pasting. **Copy image** and **Copy video file** remain in the media cards as backups. The prompt intentionally states that pasted text does **not** upload or transfer the capture by itself.
 
 ## Error-handling behavior
 
@@ -68,15 +68,15 @@ The bundled ONNX Whisper files come from `Xenova/whisper-tiny.en` and are licens
 - Missing/unavailable microphones disable microphone selection where detectable. If microphone capture fails at recording start, screen recording continues and the warning is shown after stopping.
 - Missing system-audio loopback does not abort video capture; a warning is shown.
 - Video chunks are streamed to a temporary file during recording instead of accumulated only in memory, and each chunk is flushed to disk as a crash-durability measure.
-- WebM output uses the streamable capture directly when possible and converts fallback MP4 captures when necessary. **Both** auto-saves same-timestamp MP4 and WebM files, with MP4 remaining the primary preview/copy target.
+- WebM output uses the streamable capture directly when possible and converts fallback MP4 captures when necessary. **Both** auto-saves same-timestamp MP4 and WebM files; the agent prompt prefers the WebM path because agents can consume it, with the MP4 noted as an additional file.
 - Incomplete recording sessions include recovery metadata. On the next launch, Vibecorder shows a compact recovery banner with **Recover** and confirmation-based **Discard** actions.
 - Recovered videos are converted best-effort to MP4 and auto-saved with a `Recovered-Vibecorder` filename prefix. Because a crash can truncate the final chunk, the end of a recovered recording may be missing.
 - Completed captures are retained in the temporary session directory even if MP4 conversion, auto-save, or Save As fails.
 - Dictation audio is written before transcription. A transcription/model/network failure does not erase typed or previously transcribed text.
-- The copied prompt includes the local MP4 or PNG path and an explicit attachment disclaimer.
+- In local handoff mode the copied prompt includes the local WebM/MP4 or PNG path and an explicit attachment disclaimer; cloud mode omits the path.
 - Automatic snip image clipboard failure does not delete the saved PNG; use **Copy image** to retry.
 - Window snips rely on Windows window bounds and are clipped to the largest intersecting monitor when a window spans multiple displays. Fullscreen means the full monitor under the cursor rather than a stitched all-monitor image.
-- File clipboard copies use Windows file-drop clipboard data. Agent bundles are created under `Documents\Vibecorder Agent Bundles` and include a zip beside the export folder.
+- File clipboard copies use Windows file-drop clipboard data. Zip bundles are created under `Documents\Vibecorder Agent Bundles` and the zip is copied to the clipboard automatically after creation.
 
 ## Branding assets
 

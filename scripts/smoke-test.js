@@ -165,10 +165,15 @@ assert.ok(mainRenderer.includes('handoffMode') && mainRenderer.includes('vibecor
 assert.ok(mainRenderer.includes('separate attachment in this chat'), 'cloud handoff prompt wording is missing');
 assert.ok(mainRenderer.includes('resetInstructionsForNewCapture') && mainRenderer.includes('evidenceGeneration'), 'renderer must reset instructions when a new capture arrives');
 assert.ok(mainRenderer.includes('abortDictationCapture'), 'renderer must abort in-progress dictation when a new capture arrives');
+assert.ok(mainRenderer.includes('copyDictationText') && mainRenderer.includes('copy-dictation'), 'snip copy-dictation handoff button wiring is missing');
+assert.ok(mainRenderer.includes('copyFilePath') && mainRenderer.includes('copied to the clipboard. Paste it into your chat'), 'zip bundle must be copied to the clipboard after creation');
+assert.ok(mainRenderer.includes('webmPath || primaryPath'), 'video prompts must prefer the WebM path when one exists');
 
 const mainHtml = fs.readFileSync(path.join(root, 'src/renderer/main/index.html'), 'utf8');
 assert.ok(mainHtml.includes('id="new-snip"'), 'main UI is missing the New snip button');
 assert.ok(mainHtml.includes('id="snip-preview"'), 'main UI is missing the snip preview');
+assert.ok(mainHtml.includes('value="webm" selected'), 'WebM must be the default video format in capture settings');
+assert.ok(mainHtml.includes('Copy dictation') && mainHtml.includes('Zip bundle'), 'dynamic handoff buttons are missing from the review UI');
 assert.ok(mainHtml.includes('id="toggle-capture-settings"'), 'main UI is missing expandable capture settings');
 assert.ok(mainHtml.includes('id="review-new-video"') && mainHtml.includes('id="review-new-snip"'), 'review mode must keep video and snip capture actions available');
 assert.ok(mainHtml.includes('id="window-minimize"') && mainHtml.includes('id="window-close"'), 'frameless HUD window controls are missing');
@@ -185,7 +190,8 @@ assert.ok(mainHtml.includes('id="snip-mode-select"') && mainHtml.includes('id="s
 assert.ok(mainHtml.includes('id="output-format-select"') && mainHtml.includes('value="both"'), 'main UI is missing video output format controls');
 assert.ok(mainHtml.includes('id="help-button"') && mainHtml.includes('id="help-popover"'), 'main UI is missing the quick-help affordance');
 assert.ok(mainHtml.includes('id="help-customize-shortcuts"') && mainHtml.includes('id="help-shortcut-summary"'), 'quick help does not expose shortcut discovery/customization');
-assert.ok(mainHtml.includes('Choose WebM once in Capture settings'), 'quick help does not explain how to make WebM the default video format');
+assert.ok(mainHtml.includes('WebM is the default video format'), 'quick help does not explain the WebM default video format');
+assert.ok(mainHtml.includes('one-click handoff'), 'quick help does not explain the one-click handoff workflow');
 assert.ok((mainHtml.match(/class="persisted-chip"/g) || []).length === 4, 'persisted capture defaults are not clearly labeled');
 assert.ok(mainHtml.includes('id="handoff-local"') && mainHtml.includes('id="handoff-cloud"'), 'main UI is missing the local/cloud handoff mode selector');
 assert.ok(mainHtml.includes('id="mic-meter-row"') && mainHtml.includes('id="mic-meter-fill"') && mainHtml.includes('id="mic-meter-status"'), 'main UI is missing the microphone level meter');
@@ -206,6 +212,9 @@ assert.ok(controlRenderer.includes("action('mark')") && controlRenderer.includes
 assert.ok(controlRenderer.includes('updateMicMeter') && controlRenderer.includes('data.micLevel'), 'recording controls do not render microphone levels');
 
 const mainProcess = fs.readFileSync(path.join(root, 'src/main/main.js'), 'utf8');
+assert.ok(mainProcess.includes('copyTextAndImageToClipboard') && mainProcess.includes('SetDataObject'), 'main process must support combined text+image clipboard writes for snip handoff');
+assert.ok(mainProcess.includes("ipcMain.handle('file:copy-path'"), 'main process file-copy IPC for zip clipboard handoff is missing');
+assert.ok(mainProcess.includes("? value : 'webm'"), 'main process capture default must fall back to WebM output');
 assert.ok(mainProcess.includes("ipcMain.handle('ui:new-snip'"), 'main process snip capture IPC is missing');
 assert.ok(mainProcess.includes("ipcMain.handle('snip:copy-image'"), 'main process snip clipboard IPC is missing');
 assert.ok(mainProcess.includes('Snips that span multiple displays are not supported yet'), 'multi-display snip boundary must be explicit');
@@ -271,6 +280,7 @@ assert.ok(preloadMain.includes('repeatLastCapture') && preloadMain.includes('get
 assert.ok(preloadMain.includes('getHotkeyState') && preloadMain.includes('setHotkey') && preloadMain.includes('resetHotkeys'), 'main preload does not expose configurable hotkeys');
 assert.ok(preloadMain.includes('openSnipEditor'), 'main preload does not expose the snip annotation editor');
 assert.ok(preloadMain.includes('copyVideoFile') && preloadMain.includes('createAgentBundle'), 'main preload does not expose capture handoff actions');
+assert.ok(preloadMain.includes('copyFilePath'), 'main preload does not expose the file-copy bridge');
 assert.ok(preloadMain.includes('startNewSnip: (options)'), 'main preload does not pass snip capture options');
 
 assert.ok(fs.existsSync(path.join(root, 'build/icon.ico')) && fs.existsSync(path.join(root, 'build/icon.png')), 'generated application icon assets are missing');

@@ -5,6 +5,7 @@ const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
 const crypto = require('crypto');
+const os = require('os');
 const { spawn } = require('child_process');
 const { pathToFileURL } = require('url');
 const { DEFAULT_WHISPER_MODEL, createTranscriptionService, seedBundledWhisperModel } = require('./transcription');
@@ -439,7 +440,7 @@ function normalizeSnipCaptureOptions(rawOptions = {}) {
 }
 
 function normalizeOutputFormat(value) {
-  return ['mp4', 'webm', 'both'].includes(value) ? value : 'mp4';
+  return ['mp4', 'webm', 'both'].includes(value) ? value : 'webm';
 }
 
 function fullscreenRegionAtCursor() {
@@ -724,6 +725,25 @@ Add-Type -TypeDefinition $definition
     throw new Error('The clicked window bounds could not be determined.');
   }
   return region;
+}
+
+async function copyTextAndImageToClipboard(text, imagePath) {
+  const textFile = path.join(os.tmpdir(), `vibecorder-clipboard-${process.pid}-${Date.now()}.txt`);
+  await fsp.writeFile(textFile, String(text), 'utf8');
+  const script = 'Add-Type -AssemblyName System.Windows.Forms; '
+    + 'Add-Type -AssemblyName System.Drawing; '
+    + '$text = [System.IO.File]::ReadAllText(' + powerShellSingleQuoted(textFile) + '); '
+    + '$data = New-Object System.Windows.Forms.DataObject; '
+    + '$data.SetText($text, [System.Windows.Forms.TextDataFormat]::UnicodeText); '
+    + '$image = [System.Drawing.Image]::FromFile(' + powerShellSingleQuoted(imagePath) + '); '
+    + '$data.SetImage($image); '
+    + '[System.Windows.Forms.Clipboard]::SetDataObject($data, $true); '
+    + '$image.Dispose()';
+  try {
+    await runWindowsPowerShell(script, 10000);
+  } finally {
+    await fsp.unlink(textFile).catch(() => {});
+  }
 }
 
 async function copyFilePathsToClipboard(filePaths) {
@@ -2000,7 +2020,7 @@ function registerIpcHandlers() {
 
   ipcMain.handle('video:copy-file', async (event) => {
     if (!isMainWindowSender(event)) throw new Error('Video files can only be copied from the Vibecorder window.');
-    const target = activeSession && (activeSession.finalPath || activeSession.mp4Path || activeSession.webmPath);
+    const target = activeSession && (activeSession.webmPath || activeSession.finalPath || activeSession.mp4Path);
     if (!target || !fs.existsSync(target)) throw new Error('There is no completed video recording to copy.');
     await copyFilePathsToClipboard([target]);
     return true;
@@ -2135,9 +2155,22 @@ function registerIpcHandlers() {
     return true;
   });
 
-  ipcMain.handle('prompt:copy', async (_event, text) => {
+  ipcMain.handle('prompt:copy', async (_event, payload) => {
+    const text = payload && typeof payload === 'object' ? payload.text : payload;
+    const imagePath = payload && typeof payload === 'object' && typeof payload.imagePath === 'string' ? payload.imagePath : null;
     if (!text || !String(text).trim()) throw new Error('There is no prompt text to copy.');
+    if (imagePath && fs.existsSync(imagePath)) {
+      await copyTextAndImageToClipboard(String(text), imagePath);
+      return true;
+    }
     await withTimeout(clipboard.writeText(String(text)), CLIPBOARD_WRITE_TIMEOUT_MS, 'Timed out while writing the prompt to the clipboard.');
+    return true;
+  });
+
+  ipcMain.handle('file:copy-path', async (event, filePath) => {
+    if (!isMainWindowSender(event)) throw new Error('Files can only be copied from the Vibecorder window.');
+    if (!filePath || typeof filePath !== 'string' || !fs.existsSync(filePath)) throw new Error('There is no file to copy.');
+    await copyFilePathsToClipboard([filePath]);
     return true;
   });
 

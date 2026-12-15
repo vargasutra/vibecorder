@@ -164,8 +164,32 @@ async function main() {
       runPowerShell(clipboardScript) === 'True'
     ), 5000, 150);
 
+    const handoffButtons = await evaluate(mainConnection, `({
+      dictationVisible: !document.getElementById('copy-dictation').classList.contains('hidden') && !document.getElementById('copy-dictation').disabled,
+      zipHidden: document.getElementById('agent-bundle').classList.contains('hidden'),
+    })`);
+    if (!handoffButtons.dictationVisible || !handoffButtons.zipHidden) {
+      throw new Error(`Snip handoff buttons are wrong: ${JSON.stringify(handoffButtons)}`);
+    }
+
     await evaluate(mainConnection, `document.getElementById('copy-prompt').click(); true`);
     await waitFor('Copy prompt button', () => {
+      const text = runPowerShell('Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Clipboard]::GetText()');
+      return text.includes('Windows desktop screenshot') && text.includes(domState.path);
+    }, 5000, 150);
+    const combinedClipboardImage = runPowerShell('Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Clipboard]::ContainsImage()');
+    if (combinedClipboardImage !== 'True') {
+      throw new Error('Copy Agent Prompt did not place the snip image on the clipboard alongside the prompt text.');
+    }
+
+    await evaluate(mainConnection, `(()=>{const box=document.getElementById('instructions');box.value='raw dictated words only';box.dispatchEvent(new Event('input'));return true})()`);
+    await evaluate(mainConnection, `document.getElementById('copy-dictation').click(); true`);
+    await waitFor('Copy dictation button', () => (
+      runPowerShell('Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Clipboard]::GetText()') === 'raw dictated words only'
+    ), 5000, 150);
+    await evaluate(mainConnection, `(()=>{const box=document.getElementById('instructions');box.value='';box.dispatchEvent(new Event('input'));return true})()`);
+    await evaluate(mainConnection, `document.getElementById('copy-prompt').click(); true`);
+    await waitFor('Copy prompt restoration', () => {
       const text = runPowerShell('Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Clipboard]::GetText()');
       return text.includes('Windows desktop screenshot') && text.includes(domState.path);
     }, 5000, 150);

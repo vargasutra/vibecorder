@@ -115,8 +115,8 @@
                 <span class="persisted-chip">Auto-saved</span>
               </div>
               <select id="output-format-select" class="hud-select compact-select">
-                <option value="mp4" selected>MP4</option>
-                <option value="webm">WebM</option>
+                <option value="mp4">MP4</option>
+                <option value="webm" selected>WebM</option>
                 <option value="both">Both</option>
               </select>
             </div>
@@ -214,7 +214,8 @@
         </div>
 
         <div class="handoff-actions">
-          <button type="button" id="agent-bundle" class="agent-bundle-btn" disabled>Agent bundle</button>
+          <button type="button" id="copy-dictation" class="agent-bundle-btn hidden" disabled title="Copy only your dictated/typed instructions, without the prompt context">Copy dictation</button>
+          <button type="button" id="agent-bundle" class="agent-bundle-btn" disabled title="Create a zip with the video, extracted frames, prompt, and metadata — and copy the zip to the clipboard">Zip bundle</button>
           <button type="button" id="copy-prompt" class="copy-prompt-btn" disabled>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
             Copy Agent Prompt
@@ -248,7 +249,7 @@
         </section>
         <section class="help-section">
           <strong>Saved defaults</strong>
-          <p>Choose WebM once in Capture settings to make it your default video format. Vibecorder remembers video format, snip mode, snip delay, and whether Capture settings is expanded.</p>
+          <p>WebM is the default video format because agents can read it directly; pick MP4 or Both only when you need them. Vibecorder remembers video format, snip mode, snip delay, and whether Capture settings is expanded.</p>
         </section>
         <section class="help-section">
           <strong>While recording</strong>
@@ -256,7 +257,7 @@
         </section>
         <section class="help-section">
           <strong>Review and handoff</strong>
-          <p>Preview the capture, dictate or type instructions, then copy the agent prompt or create an agent bundle. Use the Handoff toggle to choose Local agent (prompt includes the file path) or Cloud chat (prompt says you will attach the file instead).</p>
+          <p>Copy Agent Prompt is the one-click handoff: it copies the prompt text and, for snips, the image itself in the same clipboard write — paste once into the chat. Use the Handoff toggle to choose Local agent (prompt includes the file path so the agent reads it itself) or Cloud chat (prompt says you attach the file instead). For videos, Zip bundle creates a zip with the video, extracted frames, and metadata, and copies the zip straight to the clipboard. Copy dictation copies only your own instructions text.</p>
         </section>
         <section class="help-section">
           <strong>Current shortcuts</strong>

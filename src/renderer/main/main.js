@@ -74,6 +74,7 @@
     promptPreview: document.getElementById('prompt-preview'),
     copyPrompt: document.getElementById('copy-prompt'),
     agentBundle: document.getElementById('agent-bundle'),
+    copyDictation: document.getElementById('copy-dictation'),
     handoffLocal: document.getElementById('handoff-local'),
     handoffCloud: document.getElementById('handoff-cloud'),
   };
@@ -600,7 +601,10 @@
     const hasVideo = currentEvidenceType === 'video' && currentRecording && currentRecording.videoPath;
     const hasSnip = currentEvidenceType === 'snip' && currentSnip && currentSnip.imagePath;
     elements.copyPrompt.disabled = !(hasVideo || hasSnip);
-    elements.agentBundle.disabled = !(hasVideo || hasSnip);
+    elements.agentBundle.classList.toggle('hidden', !hasVideo);
+    elements.agentBundle.disabled = !hasVideo;
+    elements.copyDictation.classList.toggle('hidden', !hasSnip);
+    elements.copyDictation.disabled = !hasSnip;
   }
 
   function updateRecording(payload) {
@@ -671,12 +675,14 @@
   }
 
   function buildVideoPromptText(instructions) {
-    const videoPath = currentRecording && currentRecording.videoPath ? currentRecording.videoPath : '(no saved MP4 path available yet)';
+    const webmPath = currentRecording && currentRecording.webmPath ? String(currentRecording.webmPath) : null;
+    const primaryPath = currentRecording && currentRecording.videoPath ? String(currentRecording.videoPath) : null;
+    const videoPath = webmPath || primaryPath || '(no saved video path available yet)';
     const duration = currentRecording && currentRecording.durationMs ? formatDuration(currentRecording.durationMs) : 'unknown duration';
 
     const videoFormat = String(videoPath).toLowerCase().endsWith('.webm') ? 'WebM' : 'MP4';
-    const extraWebmLine = currentRecording && currentRecording.webmPath && currentRecording.webmPath !== videoPath
-      ? `Additional WebM file path: ${currentRecording.webmPath}`
+    const additionalMp4Line = primaryPath && primaryPath !== videoPath && primaryPath.toLowerCase().endsWith('.mp4')
+      ? `Additional MP4 file path: ${primaryPath}`
       : null;
     const importantMomentsMs = currentRecording && Array.isArray(currentRecording.importantMomentsMs)
       ? currentRecording.importantMomentsMs.filter((value) => Number.isFinite(value) && value >= 0)
@@ -702,7 +708,7 @@
       'I recorded a Windows desktop region to provide visual context for this request.',
       '',
       `Saved ${videoFormat} file path: ${videoPath}`,
-      ...(extraWebmLine ? [extraWebmLine] : []),
+      ...(additionalMp4Line ? [additionalMp4Line] : []),
       `Recording duration: ${duration}`,
       ...(importantMomentsLine ? [importantMomentsLine] : []),
       '',
@@ -1340,8 +1346,18 @@
         instructions: elements.instructions.value,
       });
       const frames = result.frameCount ? ' with ' + result.frameCount + ' extracted frame(s)' : '';
-      const zip = result.zipPath ? ' Zip created.' : ' Zip creation failed, but the folder is available.';
-      setStatus('Agent bundle created' + frames + ' in Documents\\Vibecorder Agent Bundles.' + zip, result.zipPath || !result.warnings.length ? 'ok' : 'error');
+      if (result.zipPath) {
+        let zipCopied = false;
+        try {
+          await api.copyFilePath(result.zipPath);
+          zipCopied = true;
+        } catch (_copyError) {}
+        setStatus(zipCopied
+          ? 'Zip bundle created' + frames + ' and copied to the clipboard. Paste it into your chat or Explorer.'
+          : 'Zip bundle created' + frames + ' in Documents\\Vibecorder Agent Bundles, but copying it to the clipboard failed.', zipCopied ? 'ok' : 'error');
+      } else {
+        setStatus('Agent bundle created' + frames + ' in Documents\\Vibecorder Agent Bundles. Zip creation failed, but the folder is available.', 'error');
+      }
     } catch (error) {
       setStatus('Could not create the agent bundle: ' + errorText(error), 'error');
     } finally {
@@ -1352,9 +1368,29 @@
   async function copyPrompt() {
     updatePromptPreview();
     try {
-      await api.copyPrompt(elements.promptPreview.value);
-      const mediaName = currentEvidenceType === 'snip' ? 'PNG' : 'MP4';
-      setStatus(`Prompt copied to the clipboard. Paste it into your agent chat, then attach or paste the ${mediaName} separately if supported.`, 'ok');
+      const snipImagePath = currentEvidenceType === 'snip' && currentSnip ? currentSnip.imagePath : null;
+      await api.copyPrompt(snipImagePath ? { text: elements.promptPreview.value, imagePath: snipImagePath } : elements.promptPreview.value);
+      if (currentEvidenceType === 'snip') {
+        setStatus('Prompt and image copied together. Paste once into your chat — both should appear; if the image is missing, use Copy image as a backup.', 'ok');
+      } else if (handoffMode === 'local') {
+        setStatus('Prompt copied. Paste it into your agent — it reads the video file from the path itself.', 'ok');
+      } else {
+        setStatus('Prompt copied. Paste it into your chat, then provide the video with Zip bundle or Copy video file.', 'ok');
+      }
+    } catch (error) {
+      setStatus(`Copy failed: ${errorText(error)}`, 'error');
+    }
+  }
+
+  async function copyDictationText() {
+    const text = elements.instructions.value.trim();
+    if (!text) {
+      setStatus('There is no dictation text to copy yet. Dictate or type instructions first.', 'error');
+      return;
+    }
+    try {
+      await api.copyPrompt(text);
+      setStatus('Dictation text copied without the prompt context.', 'ok');
     } catch (error) {
       setStatus(`Copy failed: ${errorText(error)}`, 'error');
     }
@@ -1416,6 +1452,7 @@
   });
   elements.retryTranscription.addEventListener('click', retryTranscription);
   elements.copyPrompt.addEventListener('click', copyPrompt);
+  elements.copyDictation.addEventListener('click', copyDictationText);
   elements.agentBundle.addEventListener('click', createAgentBundle);
   elements.handoffLocal.addEventListener('click', () => setHandoffMode('local'));
   elements.handoffCloud.addEventListener('click', () => setHandoffMode('cloud'));
